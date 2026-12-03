@@ -1,0 +1,13 @@
+{
+  "name": "kompass",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Private Finanz-App (PWA), läuft nur auf dem Gerät",
+  "scripts": {
+    "test": "node test/engine.test.mjs && node test/e2e.test.mjs",
+    "test:logic": "node test/engine.test.mjs",
+    "test:e2e": "node test/e2e.test.mjs",
+    "serve": "node test/serve.mjs"
+  }
+}
