@@ -108,7 +108,7 @@ main.cap{padding-bottom:calc(var(--comp-h) + var(--tb) + 20px)}
 .act{min-height:34px;padding:0 12px;font-size:13.5px;font-weight:500;color:var(--mute)}
 .act[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .prev-row{display:flex;align-items:flex-start;gap:8px}
-.prev{flex:1;font-size:14px;line-height:1.4;color:var(--mute);min-height:20px;padding:2px 2px 0}
+.prev{flex:1;min-width:0;font-size:14px;line-height:1.4;color:var(--mute);min-height:20px;padding:5px 2px 0}
 .prev.on{color:var(--ink)}
 .tog{min-height:30px;padding:0 10px;border-radius:99px;border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--mute);flex:0 0 auto}
 .tog.imp[aria-pressed=true]{color:#fff;background:var(--imp);border-color:var(--imp)}
@@ -119,8 +119,23 @@ main.cap{padding-bottom:calc(var(--comp-h) + var(--tb) + 20px)}
 .round.send:disabled{opacity:.35}
 #inp{flex:1;min-height:44px;max-height:132px;resize:none;border:1px solid var(--line);background:var(--bg);border-radius:22px;padding:10px 16px;font-size:16px;line-height:1.4}
 #inp:focus{outline:none;border-color:var(--accent);background:var(--surface)}
-.hint{font-size:12.5px;color:var(--mute);line-height:1.5}
-.hint code{font:600 12px ui-monospace,Menlo,monospace;background:var(--surface2);padding:1px 5px;border-radius:5px;color:var(--ink)}
+/* Sprechertasten: fest, ohne Scrollen */
+.who{display:grid;gap:6px}
+.wb{min-height:52px;min-width:0;border-radius:14px;border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 3px;line-height:1.15;position:relative;overflow:hidden}
+.wb b{font-size:15px;font-weight:650;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb small{font-size:11px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb small i{font-style:normal;color:var(--accent);font-weight:650}
+.wb::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--c,transparent);opacity:.55}
+.wb[aria-pressed=true]{background:color-mix(in srgb,var(--c,var(--accent)) 17%,var(--surface));border-color:var(--c,var(--accent));box-shadow:inset 0 0 0 1px var(--c,var(--accent))}
+.wb[aria-pressed=true]::before{opacity:1}
+.wb.auto{border-style:dashed}
+.wb.more b{color:var(--mute);font-weight:550}
+.kind{flex:0 0 auto;min-height:30px;padding:0 10px;border-radius:99px;border:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--mute);white-space:nowrap}
+.kind.set{color:var(--accent);border-color:var(--accent)}
+.kinds{display:flex;flex-wrap:wrap;gap:6px}
+.next{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);overflow:hidden;white-space:nowrap}
+.next[hidden]{display:none}
+.nx{min-height:30px;padding:0 12px;border-radius:99px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent);font-weight:600;font-size:13px;flex:0 0 auto}
 
 /* Prüfliste */
 .checks{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -203,9 +218,7 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
   .composer{position:fixed;left:0;right:0;bottom:calc(var(--tb) + var(--kb));z-index:25;border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,0,0,.07)}
   body.kb{--tb:0px}
   body.kb .tabbar{display:none}
-  body.kb .hint{display:none}
   .cap-side .card{display:none}
-  .hint{display:none}
 }
 /* Laptop / Tablet quer */
 @media (min-width:900px){
@@ -219,7 +232,6 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
   .cap-grid{grid-template-columns:minmax(0,1fr) 400px}
   .cap-side{position:sticky;top:76px;display:grid;gap:14px}
   .composer{border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow)}
-  .composer #who{flex-wrap:wrap;overflow:visible}
   .cap-side{max-height:calc(100vh - 92px);overflow-y:auto;scrollbar-width:thin;padding-bottom:4px}
   .sheet-wrap{align-items:center}
   .sheet{border-radius:20px;max-height:86vh;padding-bottom:20px}
@@ -254,19 +266,20 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
       <div class="timeline" id="timeline"></div>
       <aside class="cap-side">
         <div class="composer" id="composer">
-          <div class="row-scroll" id="who" aria-label="Wer spricht"></div>
-          <div class="row-scroll" id="acts" aria-label="Art der Äußerung"></div>
+          <div class="next" id="next"></div>
+          <div class="who" id="who" aria-label="Wer spricht"></div>
+          <div class="kinds" id="acts" hidden aria-label="Art der Äußerung"></div>
           <div class="prev-row">
-            <div class="prev" id="prev">Sprecher wählen, Stichpunkte tippen – hier erscheint der fertige Satz.</div>
+            <button class="kind" id="kindBtn" aria-expanded="false" title="Art ändern">erklärt</button>
+            <div class="prev" id="prev"></div>
             <button class="tog imp" id="tImp" aria-pressed="false" title="Wichtig markieren">!</button>
             <button class="tog ask" id="tAsk" aria-pressed="false" title="Zum Nachfragen markieren">?</button>
           </div>
           <div class="in-row">
-            <button class="round" id="evBtn" aria-label="Ereignis eintragen" title="Ereignis eintragen (Aufruf, Anträge, Vergleich …)"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="round" id="evBtn" aria-label="Ereignis eintragen" title="Ereignis: Aufruf, Anträge, Zeuge, Vergleich …"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
             <textarea id="inp" rows="1" placeholder="Stichpunkte …" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"></textarea>
             <button class="round send" id="send" aria-label="Eintragen" disabled><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           </div>
-          <div class="hint">Enter trägt ein · Shift+Enter neue Zeile · Alt+1…9 wählt den Sprecher. Am Zeilenanfang: <code>kv</code> <code>bv</code> <code>g</code> <code>z1</code> (Vergabe <code>ast</code> <code>ag</code> <code>bgl</code> <code>astv</code> <code>agv</code> <code>bglv</code>) wechselt den Sprecher, <code>bestr:</code> <code>antr:</code> <code>hinw:</code> <code>n:</code> die Art; <code>?</code> am Ende = Frage, <code>"</code> = wörtlich.</div>
         </div>
         <div class="card" id="checkSide"></div>
       </aside>
@@ -464,7 +477,7 @@ function sentence(e,c,prev){
     case'frage':return hasVerb(x)?`${S} ${v('fragt','fragen')}, ${WQ.test(x)?moveVerb(x):'ob '+moveVerb(x)}.`:`${S} ${v('fragt','fragen')}: ${cap(x)}?`;
     case'hinw':return/^auf\s/i.test(x)?`${S} weist ${x} hin.`:hasVerb(x)?`${S} weist darauf hin, ${dassC(x)}.`:`${S} weist auf Folgendes hin: ${cap(x)}.`;
     case'rauff':return hasVerb(x)?`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`:`${S} äußert folgende vorläufige Rechtsauffassung: ${cap(x)}.`;
-    case'antr':return`${S} ${v('beantragt','beantragen')}, ${x}.`;
+    case'antr':return /(\bzu\s+\w+en|\w+zu\w{2,}en)\b/.test(x)?`${S} ${v('beantragt','beantragen')}, ${x}.`:`${S} ${v('beantragt','beantragen')} ${x}.`;
     case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:(/\b(nicht|kein\w*|nie)\b/i.test(x)?`${S} ${v('bestreitet','bestreiten')} und ${v('trägt','tragen')} vor: ${cap(x)}.`:`${S} ${v('bestreitet','bestreiten')} ${x}.`);
     case'einr':return hasVerb(x)?`${S} ${v('räumt','räumen')} ein, ${dassC(x)}.`:`${S} ${v('räumt','räumen')} ${x} ein.`;
     case'unstr':return hasVerb(x)?`Unstreitig ist, ${dassC(x)}.`:`Unstreitig ist ${x}.`;
@@ -691,15 +704,19 @@ function parseInput(){
   if(m){const lo=m[1].toLowerCase(),r=(isV(c)&&AL[lo])||lo.toUpperCase();if(roles(c).includes(r)){role=r;x=x.slice(m[0].length)}}
   const a=/^(bestr|antr|hinw|vgl|n|einr|unstr|zust|abl|besch)[:]\s*/i.exec(x);
   if(a){act={n:'notiz'}[a[1].toLowerCase()]||a[1].toLowerCase();x=x.slice(a[0].length)}
+  if(act==='erkl'){const k=[[/^(bestreitet|bestreite|bestritten|bestr\.?)\s+/i,'bestr'],[/^(beantragt|beantrage|antrag|antr\.?)\s+/i,'antr'],[/^(räumt ein|eingeräumt|einr\.?)[:\s]\s*/i,'einr'],[/^(hinweis|hinw\.?)\s+/i,'hinw'],[/^(notiz|nb)[:\s]\s*/i,'notiz']].find(([re,k])=>re.test(x)&&(ACTS[k].only?ACTS[k].only===role:(k==='notiz'||role!=='G')));if(k){act=k[1];x=x.replace(k[0],'')}}
   if(/^["„]/.test(x))act='woertl';else if(/\?\s*$/.test(x)&&act==='erkl')act='frage';
   if(/^!/.test(x)){imp=true;x=x.slice(1)}
   if(ACTS[act].only&&ACTS[act].only!==role)act='erkl';
   return{role,act,note:x,imp};
 }
-const HINT='Sprecher wählen, Stichpunkte tippen – hier erscheint der fertige Satz.';
+const HINT='Hier erscheint der fertige Satz.';
 function preview(){
   const c=C(),q=parseInput(),el=$('#prev'),ok=!!q.note.trim()||['zust','abl'].includes(q.act);
   $('#send').disabled=!ok;
+  $('#kindBtn').textContent=(q.act==='notiz'?'Notiz':ACTS[q.act].l)+' ▾';$('#kindBtn').classList.toggle('set',q.act!=='erkl');
+  const nx=$('#next');const sug=$('#inp').value.trim()?[]:suggestEv(c).slice(0,2);nx.hidden=!sug.length;
+  nx.innerHTML=sug.length?sug.map(k=>`<button class="nx" data-ev="${k}">▸ ${esc(EV[k.split(':')[0]].l)}${k.includes(':')?' · '+esc(roleLabel(k.split(':')[1],c)):''}</button>`).join(''):'';
   if(!ok){el.textContent=HINT;el.classList.remove('on');return}
   el.textContent=(q.act==='notiz'?'Notiz: ':'')+sentence(q,c,prevSay(c,c.entries.length));el.classList.add('on');
 }
@@ -707,12 +724,24 @@ function renderComposer(){
   const c=C();
   if(!roles(c).includes(st.role))st.role='G';
   if(ACTS[st.act].only&&ACTS[st.act].only!==st.role)st.act='erkl';
-  $('#who').innerHTML=roles(c).map((r,i)=>`<button class="pill${st.auto&&st.role===r?' auto':''}" style="--c:${roleColor(r)}" data-role="${r}" aria-pressed="${st.role===r}" title="${esc(cap(P(r,c).nom))}${i<9?' · Alt+'+(i+1):''}"><span class="dot"></span>${esc(roleLabel(r,c))}</button>`).join('')+'<button class="pill add" data-addz="1">+ Zeuge</button>';
+  const pri=primaryRoles(c),inPri=pri.includes(st.role);
+  const btn=(r,extra='')=>`<button class="wb${st.auto&&st.role===r?' auto':''}" style="--c:${roleColor(r)}" data-role="${r}" aria-pressed="${st.role===r}" title="${esc(cap(P(r,c).nom))}"><b>${esc(roleLabel(r,c))}</b><small>${roleSub(r,c)}</small>${extra}</button>`;
+  $('#who').style.gridTemplateColumns=`repeat(${pri.length+1},minmax(0,1fr))`;
+  $('#who').innerHTML=pri.map(r=>btn(r)).join('')+(inPri?'<button class="wb more" data-more="1"><b>Weitere</b><small>Partei, SV</small></button>':btn(st.role).replace('data-role=','data-more="1" data-r='));
   $('#acts').innerHTML=Object.entries(ACTS).filter(([k,a])=>!a.only||a.only===st.role).map(([k,a])=>`<button class="pill act" data-act="${k}" aria-pressed="${st.act===k}">${a.l}</button>`).join('');
+  $('#inp').placeholder=cap(P(st.role,c).nom)+' …';
   $('#tImp').setAttribute('aria-pressed',st.imp);$('#tAsk').setAttribute('aria-pressed',st.ask);
-  const sel=$('#who [aria-pressed=true]');if(sel&&sel.scrollIntoView&&innerWidth<900)sel.scrollIntoView({block:'nearest',inline:'nearest'});
   preview();
 }
+/* Feste Sprechertasten: Gericht, beide Vertreter, ggf. Beigeladene, aktueller Zeuge – Rest unter „Weitere“ */
+function primaryRoles(c){const V=isV(c),out=['G','KV','BV'];if(V&&c.bgName)out.push('BGV');
+  const zs=zRoles(c);if(zs.length){const last=[...c.entries].reverse().find(e=>e.role&&e.role[0]==='Z'||e.ev==='belehr');let z=last?(last.role&&last.role[0]==='Z'?last.role:(last.d||{}).z):null;if(!zs.includes(z))z=zs[zs.length-1];out.push(z)}
+  return out}
+function roleSub(r,c){const V=isV(c);if(c.wir&&(partyOf[r]===c.wir||r===c.wir))return'<i>wir</i>';const wir='';
+  if(r==='G')return V?'Kammer':'Vorsitz';if(r[0]==='Z')return(P(r,c).w?'Zeugin':'Zeuge');
+  return({KV:V?'Antragst.':'Kläger',BV:V?'Antragsg.':'Beklagter',BGV:'Beigel.',KL:V?'Partei':'Partei',BK:'Partei',BG:'Partei',SV:'Gutachten',P:'gemeinsam'}[r]||'')+wir}
+function sheetWho(){const c=C(),pri=primaryRoles(c);
+  openSheet(sh('Wer spricht?','Selten Gebrauchte – die wichtigsten liegen fest unten.')+`<div class="evgrid">${roles(c).filter(r=>!pri.includes(r)).map(r=>`<button class="evb" data-role="${r}"><b>${esc(roleLabel(r,c))}</b> <span class="muted">${esc(cap(P(r,c).nom))}</span></button>`).join('')}<button class="evb sug" data-addz="1">+ Zeuge hinzufügen</button></div>`)}
 function autoGrow(){const t=$('#inp');t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight+2)+'px'}
 function autoNext(e,c){
   st.auto=false;if(!db.set.autoWho||e.kind!=='say'||e.act==='notiz')return;
@@ -755,7 +784,7 @@ function suggestEv(c){const keys=new Set(evFor(c).map(([k])=>k));const out=[];fo
 function sheetEvents(){
   const c=C(),list=evFor(c),sug=suggestEv(c);
   let h=sh('Ereignis eintragen','Ein Tipp genügt – Uhrzeit und Formulierung setzt die App.');
-  if(sug.length)h+=`<h3>Als Nächstes</h3><div class="evgrid">${sug.map(k=>`<button class="evb sug" data-ev="${k}">${esc(EV[k.split(':')[0]].l)}${k.includes(':')?' · '+esc(roleLabel(k.split(':')[1],c)):''}</button>`).join('')}</div>`;
+  if(sug.length)h+=`<h3>Als Nächstes</h3><div class="evgrid">${sug.map(k=>`<button class="evb sug" data-ev="${k}">▸ ${esc(EV[k.split(':')[0]].l)}${k.includes(':')?' · '+esc(roleLabel(k.split(':')[1],c)):''}</button>`).join('')}</div>`;
   for(const [g,gl] of EV_GROUPS){const ks=list.filter(([k])=>EVG[k]===g);if(ks.length)h+=`<h3>${gl}</h3><div class="evgrid">${ks.map(([k,e])=>`<button class="evb" data-ev="${k}">${esc(e.l)}${e.f.length?' …':''}</button>`).join('')}</div>`}
   openSheet(h);
 }
@@ -1014,8 +1043,9 @@ document.addEventListener('click',ev=>{
   if(d.back==='cases'){sheetCases();return}
   if(d.tab){go(d.tab);return}
   if(d.go){closeSheet();if(d.go.startsWith('tab:'))go(d.go.slice(4));else pickEv(d.go);return}
-  if(d.role){st.role=d.role;st.auto=false;renderComposer();if(innerWidth>=900)$('#inp').focus();return}
-  if(d.act){st.act=d.act;renderComposer();if(innerWidth>=900)$('#inp').focus();return}
+  if(d.more){sheetWho();return}
+  if(d.role){if(!$('#sheetWrap').hidden)closeSheet();st.role=d.role;st.auto=false;renderComposer();$('#inp').focus();return}
+  if(d.act){st.act=d.act;$('#acts').hidden=true;$('#kindBtn').setAttribute('aria-expanded','false');renderComposer();$('#inp').focus();return}
   if(d.addz){sheetAddZ();return}
   if(d.ev){pickEv(d.ev);return}
   if(d.edit){sheetEdit(d.edit);return}
@@ -1036,6 +1066,7 @@ $('#caseBtn').onclick=sheetCases;
 $('#ringBtn').onclick=()=>{if(innerWidth>=900&&st.tab==='cap'){$('#checkSide').scrollIntoView({block:'nearest'});return}sheetChecks()};
 $('#evBtn').onclick=sheetEvents;
 $('#send').onclick=()=>{addEntry();$('#inp').focus()};
+$('#kindBtn').onclick=()=>{const a=$('#acts');a.hidden=!a.hidden;$('#kindBtn').setAttribute('aria-expanded',!a.hidden)};
 $('#tImp').onclick=()=>{st.imp=!st.imp;renderComposer()};
 $('#tAsk').onclick=()=>{st.ask=!st.ask;renderComposer()};
 const inp=$('#inp');

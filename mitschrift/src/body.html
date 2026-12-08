@@ -23,19 +23,20 @@
       <div class="timeline" id="timeline"></div>
       <aside class="cap-side">
         <div class="composer" id="composer">
-          <div class="row-scroll" id="who" aria-label="Wer spricht"></div>
-          <div class="row-scroll" id="acts" aria-label="Art der Äußerung"></div>
+          <div class="next" id="next"></div>
+          <div class="who" id="who" aria-label="Wer spricht"></div>
+          <div class="kinds" id="acts" hidden aria-label="Art der Äußerung"></div>
           <div class="prev-row">
-            <div class="prev" id="prev">Sprecher wählen, Stichpunkte tippen – hier erscheint der fertige Satz.</div>
+            <button class="kind" id="kindBtn" aria-expanded="false" title="Art ändern">erklärt</button>
+            <div class="prev" id="prev"></div>
             <button class="tog imp" id="tImp" aria-pressed="false" title="Wichtig markieren">!</button>
             <button class="tog ask" id="tAsk" aria-pressed="false" title="Zum Nachfragen markieren">?</button>
           </div>
           <div class="in-row">
-            <button class="round" id="evBtn" aria-label="Ereignis eintragen" title="Ereignis eintragen (Aufruf, Anträge, Vergleich …)"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="round" id="evBtn" aria-label="Ereignis eintragen" title="Ereignis: Aufruf, Anträge, Zeuge, Vergleich …"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
             <textarea id="inp" rows="1" placeholder="Stichpunkte …" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"></textarea>
             <button class="round send" id="send" aria-label="Eintragen" disabled><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           </div>
-          <div class="hint">Enter trägt ein · Shift+Enter neue Zeile · Alt+1…9 wählt den Sprecher. Am Zeilenanfang: <code>kv</code> <code>bv</code> <code>g</code> <code>z1</code> (Vergabe <code>ast</code> <code>ag</code> <code>bgl</code> <code>astv</code> <code>agv</code> <code>bglv</code>) wechselt den Sprecher, <code>bestr:</code> <code>antr:</code> <code>hinw:</code> <code>n:</code> die Art; <code>?</code> am Ende = Frage, <code>"</code> = wörtlich.</div>
         </div>
         <div class="card" id="checkSide"></div>
       </aside>

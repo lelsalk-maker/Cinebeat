@@ -129,15 +129,19 @@ function parseInput(){
   if(m){const lo=m[1].toLowerCase(),r=(isV(c)&&AL[lo])||lo.toUpperCase();if(roles(c).includes(r)){role=r;x=x.slice(m[0].length)}}
   const a=/^(bestr|antr|hinw|vgl|n|einr|unstr|zust|abl|besch)[:]\s*/i.exec(x);
   if(a){act={n:'notiz'}[a[1].toLowerCase()]||a[1].toLowerCase();x=x.slice(a[0].length)}
+  if(act==='erkl'){const k=[[/^(bestreitet|bestreite|bestritten|bestr\.?)\s+/i,'bestr'],[/^(beantragt|beantrage|antrag|antr\.?)\s+/i,'antr'],[/^(räumt ein|eingeräumt|einr\.?)[:\s]\s*/i,'einr'],[/^(hinweis|hinw\.?)\s+/i,'hinw'],[/^(notiz|nb)[:\s]\s*/i,'notiz']].find(([re,k])=>re.test(x)&&(ACTS[k].only?ACTS[k].only===role:(k==='notiz'||role!=='G')));if(k){act=k[1];x=x.replace(k[0],'')}}
   if(/^["„]/.test(x))act='woertl';else if(/\?\s*$/.test(x)&&act==='erkl')act='frage';
   if(/^!/.test(x)){imp=true;x=x.slice(1)}
   if(ACTS[act].only&&ACTS[act].only!==role)act='erkl';
   return{role,act,note:x,imp};
 }
-const HINT='Sprecher wählen, Stichpunkte tippen – hier erscheint der fertige Satz.';
+const HINT='Hier erscheint der fertige Satz.';
 function preview(){
   const c=C(),q=parseInput(),el=$('#prev'),ok=!!q.note.trim()||['zust','abl'].includes(q.act);
   $('#send').disabled=!ok;
+  $('#kindBtn').textContent=(q.act==='notiz'?'Notiz':ACTS[q.act].l)+' ▾';$('#kindBtn').classList.toggle('set',q.act!=='erkl');
+  const nx=$('#next');const sug=$('#inp').value.trim()?[]:suggestEv(c).slice(0,2);nx.hidden=!sug.length;
+  nx.innerHTML=sug.length?sug.map(k=>`<button class="nx" data-ev="${k}">▸ ${esc(EV[k.split(':')[0]].l)}${k.includes(':')?' · '+esc(roleLabel(k.split(':')[1],c)):''}</button>`).join(''):'';
   if(!ok){el.textContent=HINT;el.classList.remove('on');return}
   el.textContent=(q.act==='notiz'?'Notiz: ':'')+sentence(q,c,prevSay(c,c.entries.length));el.classList.add('on');
 }
@@ -145,12 +149,24 @@ function renderComposer(){
   const c=C();
   if(!roles(c).includes(st.role))st.role='G';
   if(ACTS[st.act].only&&ACTS[st.act].only!==st.role)st.act='erkl';
-  $('#who').innerHTML=roles(c).map((r,i)=>`<button class="pill${st.auto&&st.role===r?' auto':''}" style="--c:${roleColor(r)}" data-role="${r}" aria-pressed="${st.role===r}" title="${esc(cap(P(r,c).nom))}${i<9?' · Alt+'+(i+1):''}"><span class="dot"></span>${esc(roleLabel(r,c))}</button>`).join('')+'<button class="pill add" data-addz="1">+ Zeuge</button>';
+  const pri=primaryRoles(c),inPri=pri.includes(st.role);
+  const btn=(r,extra='')=>`<button class="wb${st.auto&&st.role===r?' auto':''}" style="--c:${roleColor(r)}" data-role="${r}" aria-pressed="${st.role===r}" title="${esc(cap(P(r,c).nom))}"><b>${esc(roleLabel(r,c))}</b><small>${roleSub(r,c)}</small>${extra}</button>`;
+  $('#who').style.gridTemplateColumns=`repeat(${pri.length+1},minmax(0,1fr))`;
+  $('#who').innerHTML=pri.map(r=>btn(r)).join('')+(inPri?'<button class="wb more" data-more="1"><b>Weitere</b><small>Partei, SV</small></button>':btn(st.role).replace('data-role=','data-more="1" data-r='));
   $('#acts').innerHTML=Object.entries(ACTS).filter(([k,a])=>!a.only||a.only===st.role).map(([k,a])=>`<button class="pill act" data-act="${k}" aria-pressed="${st.act===k}">${a.l}</button>`).join('');
+  $('#inp').placeholder=cap(P(st.role,c).nom)+' …';
   $('#tImp').setAttribute('aria-pressed',st.imp);$('#tAsk').setAttribute('aria-pressed',st.ask);
-  const sel=$('#who [aria-pressed=true]');if(sel&&sel.scrollIntoView&&innerWidth<900)sel.scrollIntoView({block:'nearest',inline:'nearest'});
   preview();
 }
+/* Feste Sprechertasten: Gericht, beide Vertreter, ggf. Beigeladene, aktueller Zeuge – Rest unter „Weitere“ */
+function primaryRoles(c){const V=isV(c),out=['G','KV','BV'];if(V&&c.bgName)out.push('BGV');
+  const zs=zRoles(c);if(zs.length){const last=[...c.entries].reverse().find(e=>e.role&&e.role[0]==='Z'||e.ev==='belehr');let z=last?(last.role&&last.role[0]==='Z'?last.role:(last.d||{}).z):null;if(!zs.includes(z))z=zs[zs.length-1];out.push(z)}
+  return out}
+function roleSub(r,c){const V=isV(c);if(c.wir&&(partyOf[r]===c.wir||r===c.wir))return'<i>wir</i>';const wir='';
+  if(r==='G')return V?'Kammer':'Vorsitz';if(r[0]==='Z')return(P(r,c).w?'Zeugin':'Zeuge');
+  return({KV:V?'Antragst.':'Kläger',BV:V?'Antragsg.':'Beklagter',BGV:'Beigel.',KL:V?'Partei':'Partei',BK:'Partei',BG:'Partei',SV:'Gutachten',P:'gemeinsam'}[r]||'')+wir}
+function sheetWho(){const c=C(),pri=primaryRoles(c);
+  openSheet(sh('Wer spricht?','Selten Gebrauchte – die wichtigsten liegen fest unten.')+`<div class="evgrid">${roles(c).filter(r=>!pri.includes(r)).map(r=>`<button class="evb" data-role="${r}"><b>${esc(roleLabel(r,c))}</b> <span class="muted">${esc(cap(P(r,c).nom))}</span></button>`).join('')}<button class="evb sug" data-addz="1">+ Zeuge hinzufügen</button></div>`)}
 function autoGrow(){const t=$('#inp');t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight+2)+'px'}
 function autoNext(e,c){
   st.auto=false;if(!db.set.autoWho||e.kind!=='say'||e.act==='notiz')return;
@@ -193,7 +209,7 @@ function suggestEv(c){const keys=new Set(evFor(c).map(([k])=>k));const out=[];fo
 function sheetEvents(){
   const c=C(),list=evFor(c),sug=suggestEv(c);
   let h=sh('Ereignis eintragen','Ein Tipp genügt – Uhrzeit und Formulierung setzt die App.');
-  if(sug.length)h+=`<h3>Als Nächstes</h3><div class="evgrid">${sug.map(k=>`<button class="evb sug" data-ev="${k}">${esc(EV[k.split(':')[0]].l)}${k.includes(':')?' · '+esc(roleLabel(k.split(':')[1],c)):''}</button>`).join('')}</div>`;
+  if(sug.length)h+=`<h3>Als Nächstes</h3><div class="evgrid">${sug.map(k=>`<button class="evb sug" data-ev="${k}">▸ ${esc(EV[k.split(':')[0]].l)}${k.includes(':')?' · '+esc(roleLabel(k.split(':')[1],c)):''}</button>`).join('')}</div>`;
   for(const [g,gl] of EV_GROUPS){const ks=list.filter(([k])=>EVG[k]===g);if(ks.length)h+=`<h3>${gl}</h3><div class="evgrid">${ks.map(([k,e])=>`<button class="evb" data-ev="${k}">${esc(e.l)}${e.f.length?' …':''}</button>`).join('')}</div>`}
   openSheet(h);
 }
@@ -452,8 +468,9 @@ document.addEventListener('click',ev=>{
   if(d.back==='cases'){sheetCases();return}
   if(d.tab){go(d.tab);return}
   if(d.go){closeSheet();if(d.go.startsWith('tab:'))go(d.go.slice(4));else pickEv(d.go);return}
-  if(d.role){st.role=d.role;st.auto=false;renderComposer();if(innerWidth>=900)$('#inp').focus();return}
-  if(d.act){st.act=d.act;renderComposer();if(innerWidth>=900)$('#inp').focus();return}
+  if(d.more){sheetWho();return}
+  if(d.role){if(!$('#sheetWrap').hidden)closeSheet();st.role=d.role;st.auto=false;renderComposer();$('#inp').focus();return}
+  if(d.act){st.act=d.act;$('#acts').hidden=true;$('#kindBtn').setAttribute('aria-expanded','false');renderComposer();$('#inp').focus();return}
   if(d.addz){sheetAddZ();return}
   if(d.ev){pickEv(d.ev);return}
   if(d.edit){sheetEdit(d.edit);return}
@@ -474,6 +491,7 @@ $('#caseBtn').onclick=sheetCases;
 $('#ringBtn').onclick=()=>{if(innerWidth>=900&&st.tab==='cap'){$('#checkSide').scrollIntoView({block:'nearest'});return}sheetChecks()};
 $('#evBtn').onclick=sheetEvents;
 $('#send').onclick=()=>{addEntry();$('#inp').focus()};
+$('#kindBtn').onclick=()=>{const a=$('#acts');a.hidden=!a.hidden;$('#kindBtn').setAttribute('aria-expanded',!a.hidden)};
 $('#tImp').onclick=()=>{st.imp=!st.imp;renderComposer()};
 $('#tAsk').onclick=()=>{st.ask=!st.ask;renderComposer()};
 const inp=$('#inp');

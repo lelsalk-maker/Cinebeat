@@ -130,7 +130,7 @@ function sentence(e,c,prev){
     case'frage':return hasVerb(x)?`${S} ${v('fragt','fragen')}, ${WQ.test(x)?moveVerb(x):'ob '+moveVerb(x)}.`:`${S} ${v('fragt','fragen')}: ${cap(x)}?`;
     case'hinw':return/^auf\s/i.test(x)?`${S} weist ${x} hin.`:hasVerb(x)?`${S} weist darauf hin, ${dassC(x)}.`:`${S} weist auf Folgendes hin: ${cap(x)}.`;
     case'rauff':return hasVerb(x)?`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`:`${S} äußert folgende vorläufige Rechtsauffassung: ${cap(x)}.`;
-    case'antr':return`${S} ${v('beantragt','beantragen')}, ${x}.`;
+    case'antr':return /(\bzu\s+\w+en|\w+zu\w{2,}en)\b/.test(x)?`${S} ${v('beantragt','beantragen')}, ${x}.`:`${S} ${v('beantragt','beantragen')} ${x}.`;
     case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:(/\b(nicht|kein\w*|nie)\b/i.test(x)?`${S} ${v('bestreitet','bestreiten')} und ${v('trägt','tragen')} vor: ${cap(x)}.`:`${S} ${v('bestreitet','bestreiten')} ${x}.`);
     case'einr':return hasVerb(x)?`${S} ${v('räumt','räumen')} ein, ${dassC(x)}.`:`${S} ${v('räumt','räumen')} ${x} ein.`;
     case'unstr':return hasVerb(x)?`Unstreitig ist, ${dassC(x)}.`:`Unstreitig ist ${x}.`;
