@@ -1,0 +1,100 @@
+<header class="bar">
+  <div class="bar-in gut">
+    <button class="case-btn" id="caseBtn" aria-label="Verhandlung wechseln">
+      <span style="min-width:0"><span class="case-t" id="caseT">Verhandlung</span><span class="case-s" id="caseS"></span></span>
+      <svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;color:var(--mute)"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <nav class="tabs-top" role="tablist">
+      <button role="tab" data-tab="cap" aria-selected="true">Mitschrift</button>
+      <button role="tab" data-tab="prot" aria-selected="false">Protokoll</button>
+      <button role="tab" data-tab="ki" aria-selected="false">KI-Paket</button>
+      <button role="tab" data-tab="akte" aria-selected="false">Akte</button>
+    </nav>
+    <div class="bar-r">
+      <span class="net" id="net" title="Netzstatus"></span>
+      <button class="ring" id="ringBtn" aria-label="Prüfliste öffnen"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" stroke="var(--line)"/><circle id="ringArc" cx="18" cy="18" r="14" stroke="var(--ok)" stroke-dasharray="0 88" transform="rotate(-90 18 18)" stroke-linecap="round"/></svg><span id="ringTxt">0/0</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="gut cap" id="main">
+  <section class="view" id="v-cap">
+    <div class="cap-grid">
+      <div class="timeline" id="timeline"></div>
+      <aside class="cap-side">
+        <div class="composer" id="composer">
+          <div class="row-scroll" id="who" aria-label="Wer spricht"></div>
+          <div class="row-scroll" id="acts" aria-label="Art der Äußerung"></div>
+          <div class="prev-row">
+            <div class="prev" id="prev">Sprecher wählen, Stichpunkte tippen – hier erscheint der fertige Satz.</div>
+            <button class="tog imp" id="tImp" aria-pressed="false" title="Wichtig markieren">!</button>
+            <button class="tog ask" id="tAsk" aria-pressed="false" title="Zum Nachfragen markieren">?</button>
+          </div>
+          <div class="in-row">
+            <button class="round" id="evBtn" aria-label="Ereignis eintragen" title="Ereignis eintragen (Aufruf, Anträge, Vergleich …)"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            <textarea id="inp" rows="1" placeholder="Stichpunkte …" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"></textarea>
+            <button class="round send" id="send" aria-label="Eintragen" disabled><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="hint">Enter trägt ein · Shift+Enter neue Zeile · Alt+1…9 wählt den Sprecher. Am Zeilenanfang: <code>kv</code> <code>bv</code> <code>g</code> <code>z1</code> (Vergabe <code>ast</code> <code>ag</code> <code>bgl</code> <code>astv</code> <code>agv</code> <code>bglv</code>) wechselt den Sprecher, <code>bestr:</code> <code>antr:</code> <code>hinw:</code> <code>n:</code> die Art; <code>?</code> am Ende = Frage, <code>"</code> = wörtlich.</div>
+        </div>
+        <div class="card" id="checkSide"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="v-prot" hidden>
+    <h1>Protokoll</h1>
+    <p class="lead">Fertiger Text aus deiner Mitschrift. Eigene Mitschrift, kein amtliches Sitzungsprotokoll (§§ 159 ff. ZPO).</p>
+    <div class="toolbar">
+      <button class="btn pri" id="cpProt"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></svg>Kopieren</button>
+      <button class="btn" id="shDoc">Word teilen</button>
+      <button class="btn" id="shTxt">Text teilen</button>
+      <label class="chk"><input type="checkbox" id="optTimes"> Uhrzeiten</label>
+      <label class="chk"><input type="checkbox" id="optNotes"> Notizen anhängen</label>
+    </div>
+    <div class="paper" id="protOut"></div>
+  </section>
+
+  <section class="view" id="v-ki" hidden>
+    <h1>KI-Paket</h1>
+    <p class="lead">Ohne Netz vorbereitet, mit Netz in Legora oder der Claude-App veredelt. Namen bleiben auf Wunsch auf diesem Gerät.</p>
+    <div class="ki-grid">
+      <div class="card">
+        <div class="step"><span class="no">1</span><h2>Was soll die KI machen?</h2></div>
+        <div class="seg" id="kiGoal" style="margin:12px 0">
+          <button data-goal="prot" aria-pressed="true">Protokoll glätten</button>
+          <button data-goal="mand" aria-pressed="false">Mandantenbericht</button>
+          <button data-goal="todo" aria-pressed="false">Fristen & To-dos</button>
+          <button data-goal="kurz" aria-pressed="false">Kurzfassung</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="pseudo" checked> Namen, Az. und Besetzung durch Platzhalter ersetzen</label>
+        <p class="small" id="mapInfo"></p>
+        <button class="btn pri wide" id="cpKi" style="margin-top:6px">Paket kopieren</button>
+        <details style="margin-top:12px"><summary class="small">Vorschau des Pakets</summary><textarea class="code" id="kiOut" readonly style="margin-top:8px"></textarea></details>
+      </div>
+      <div class="card">
+        <div class="step"><span class="no">2</span><h2>Antwort zurückholen</h2></div>
+        <p class="muted" style="margin:8px 0 10px">Antwort der KI einfügen – die Platzhalter werden wieder zu den echten Namen.</p>
+        <textarea class="code" id="kiBack" placeholder="Antwort hier einfügen …"></textarea>
+        <button class="btn pri wide" id="reins" style="margin-top:10px">Namen einsetzen und kopieren</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-akte" hidden>
+    <h1>Akte</h1>
+    <p class="lead">Alles optional. Je mehr hier steht, desto vollständiger werden die Sätze. „der/die“ erkennt die App selbst aus den Namen.</p>
+    <div class="akte-grid" id="akte"></div>
+  </section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" data-tab="cap" aria-selected="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>Mitschrift</button>
+  <button role="tab" data-tab="prot" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Protokoll</button>
+  <button role="tab" data-tab="ki" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>KI-Paket</button>
+  <button role="tab" data-tab="akte" aria-selected="false"><svg class="i" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 014.5 5H9l2 2h8.5A1.5 1.5 0 0121 8.5v9a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z"/></svg>Akte</button>
+</nav>
+
+<div class="sheet-wrap" id="sheetWrap" hidden><div class="scrim" data-close="1"></div><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
+<div id="toastBox" aria-live="polite"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>

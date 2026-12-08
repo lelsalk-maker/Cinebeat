@@ -1,10 +1,24 @@
 // Baut die Verhandlungsmitschrift als offline-fähige iPhone-Web-App nach docs/mitschrift/.
-// Quelle: mitschrift/app.html (auch direkt als Claude-Artefakt nutzbar). Aufruf: node mitschrift/build.mjs
+// Aufruf: node mitschrift/build.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-const VERSION = 'mitschrift-v1';
+const VERSION = 'mitschrift-v2';
 const out = new URL('../docs/mitschrift/', import.meta.url);
 mkdirSync(out, { recursive: true });
-const app = readFileSync(new URL('./app.html', import.meta.url), 'utf8');
+const rd = (f) => readFileSync(new URL('./src/' + f, import.meta.url), 'utf8');
+// Quelle: src/app.css, src/body.html, src/engine.js, src/ui.js → app.html (Claude-Artefakt) und docs/mitschrift/ (iPhone-Web-App)
+const app = `<title>Verhandlungsmitschrift</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+${rd('app.css')}</style>
+${rd('body.html')}
+<script>
+{
+${rd('engine.js')}
+${rd('ui.js')}
+}
+</script>
+`;
+writeFileSync(new URL('./app.html', import.meta.url), app);
 const head = `<!doctype html>
 <html lang="de">
 <head>
