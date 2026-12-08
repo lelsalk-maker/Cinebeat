@@ -60,7 +60,7 @@ const roleLabel=(r,c)=>{if(r[0]==='Z')return(((c.zeugen||[])[+r.slice(1)-1]||{})
 const partyOf={KV:'KL',BV:'BK',BGV:'BG'};
 
 /* ---------- Kürzel ---------- */
-const K_COMMON=[['SS','Schriftsatz'],['v.','vom'],['d.A.','d. A.'],['Anl.','Anlage'],['unstr.','unstreitig'],['bestr.','bestritten'],['Vortr.','Vortrag'],['Beh.','Behauptung'],['Bew.','Beweis'],['BA','Beweisaufnahme'],['GA','Gutachten'],['Zg.','Zeuge'],['Zgn.','Zeugin'],['ggf.','gegebenenfalls'],['bzgl.','bezüglich'],['wg.','wegen'],['zw.','zwischen'],['u.','und'],['GF','Geschäftsführung'],['T€','Tsd. €'],['=>','daher'],['->','daraufhin']];
+const K_COMMON=[['str.','streitig'],['Fdg','Forderung'],['Fdg.','Forderung'],['Werklohnfdg','Werklohnforderung'],['Mgl.','Mängel'],['unvollst.','unvollständig'],['mglw.','möglicherweise'],['wg.','wegen'],['Nachw.','Nachweis'],['Ang.','Angebot'],['LV','Leistungsverzeichnis'],['Vorabinfo','Vorabinformation'],['SS','Schriftsatz'],['v.','vom'],['d.A.','d. A.'],['Anl.','Anlage'],['unstr.','unstreitig'],['bestr.','bestritten'],['Vortr.','Vortrag'],['Beh.','Behauptung'],['Bew.','Beweis'],['BA','Beweisaufnahme'],['GA','Gutachten'],['Zg.','Zeuge'],['Zgn.','Zeugin'],['ggf.','gegebenenfalls'],['bzgl.','bezüglich'],['wg.','wegen'],['zw.','zwischen'],['u.','und'],['GF','Geschäftsführung'],['T€','Tsd. €'],['=>','daher'],['->','daraufhin']];
 const K_PARTEI=[['Kl.','{KL}'],['Kl','{KL}'],['Bekl.','{BK}'],['Bekl','{BK}'],['Vgl','Vergleich'],['Vgl.','Vergleich'],['VglV','Vergleichsvorschlag'],['Wid.','Widerruf']];
 const K={
   zivil:[...K_PARTEI,['KlErw','Klageerweiterung'],['KlRückn','Klagerücknahme'],['VU','Versäumnisurteil'],['BB','Beweisbeschluss'],['SW','Streitwert'],['Anerk.','Anerkenntnis'],['Erl.','Erledigung'],['Inaug.','Inaugenscheinnahme'],['SVG','Sachverständigengutachten'],['Zahlg','Zahlung'],['Rg.','Rechnung'],['SE','Schadensersatz'],['WL','Werklohn'],['Abn.','Abnahme'],['Nachb.','Nachbesserung'],['Mind.','Minderung'],['Rücktr.','Rücktritt'],['Verj.','Verjährung'],['Aufr.','Aufrechnung'],['ZBR','Zurückbehaltungsrecht'],['VZ','Verzug'],['SchmG','Schmerzensgeld'],['VKU','Verkehrsunfall']],
@@ -68,8 +68,9 @@ const K={
   vergabe:[['ASt','{KL}'],['AG','{BK}'],['Ag','{BK}'],['BGl','{BG}'],['Beigel.','{BG}'],['VK','Vergabekammer'],['NPA','Nachprüfungsantrag'],['VgA','Vergabeakte'],['VV','Vergabevermerk'],['VgU','Vergabeunterlagen'],['LV','Leistungsverzeichnis'],['ZK','Zuschlagskriterien'],['EK','Eignungskriterien'],['Zuschl.','Zuschlag'],['ZV','Zuschlagsverbot'],['Ang.','Angebot'],['AngW','Angebotswertung'],['Wertg','Wertung'],['Eign.','Eignung'],['Mindestanf.','Mindestanforderungen'],['Ref.','Referenzen'],['Gew.','Gewichtung'],['UNA','ungewöhnlich niedriges Angebot'],['Aufkl.','Aufklärung'],['Ausschl.','Ausschluss'],['Nachf.','Nachforderung'],['VorabI','Vorabinformation nach § 134 GWB'],['Präkl.','Präklusion'],['AE','Akteneinsicht'],['BuG','Betriebs- und Geschäftsgeheimnisse'],['Bek.','Bekanntmachung'],['EU-Bek.','EU-Bekanntmachung']]
 };
 const builtin=c=>[...(K[c.gebiet]||K.zivil),...K_COMMON];
-const FIN=new Set('ist sind war waren hat haben hatte hatten habe wird werden wurde wurden kann können konnte konnten muss müssen musste mussten soll sollen sollte sollten will wollen wollte darf dürfen durfte dürfte könnte müsste möchte möchten sei seien gibt gab liegt lag geht ging kam kommt weiß wusste hätte wäre'.split(' '));
-const KONJ={ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
+const FIN=new Set('ist sind war waren hat haben hatte hatten habe wird werden wurde wurden kann können konnte konnten muss müssen musste mussten soll sollen sollte sollten will wollen wollte darf dürfen durfte dürfte könnte müsste möchte möchten sei seien gibt gab liegt lag liegen lagen geht ging kam kommt weiß wusste hätte wäre steht stand stehen fehlt fehlen fehlte gilt galt reicht reichte läuft lief trifft traf stimmt passt bestand besteht erfolgte erhielt erhielten zahlte zahlten lieferte rügte rügten sagte sagten bestätigte schickte sandte nahm bekam fand ließ wollten konnten mussten durften sollten gehört gehörte verlangt verlangte fordert forderte'.split(' '));
+const KONJ={lagen:'lägen',lag:'liege',gab:'gebe',kam:'komme',wusste:'wisse',ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
+const DAT_P=new Set('mit von bei nach zu aus seit gegenüber gemäß laut entgegen'.split(' ')),ACC_P=new Set('für gegen durch ohne um wider'.split(' '));
 const ARTS={des:'bg',dem:'bd',den:'bd',der:'w',die:'bn'};
 function userK(c){return(c.kuerzel||'').split('\n').map(l=>l.split('=')).filter(a=>a.length>1&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join('=').trim()])}
 function expand(x,c,role){
@@ -80,9 +81,13 @@ function expand(x,c,role){
     const re=new RegExp('(^|[\\s(„"])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s,.;:!?)“"])','g');
     x=x.replace(re,(m,a)=>a+v);
   }
-  return x.replace(/(\b(?:des|dem|den|der|die)\s+)?\{(KL|BK|KV|BV|BGV|BG|G|SV)\}/gi,(m,art,r)=>{const p=P(r.toUpperCase(),c);
-    if(art){const a=art.trim().toLowerCase();const f=ARTS[a]==='w'?(p.w?p.bd:p.bn):p[ARTS[a]]||p.bn;return art+f}
-    return p.nom}).replace(/(\d+)k\b/g,'$1.000');
+  return x.replace(/((?:^|[^\wäöüÄÖÜß])([\wäöüÄÖÜß]+)\s+)?\{(KL|BK|KV|BV|BGV|BG|G|SV)\}/gi,(m,pre,w,r,off)=>{const p=P(r.toUpperCase(),c),lo=(w||'').toLowerCase();pre=pre||'';
+    if(ARTS[lo]){const f=ARTS[lo]==='w'?(p.w?p.bd:p.bn):p[ARTS[lo]]||p.bn;return pre+f}
+    if(/^(vom|zum|beim|im)$/.test(lo))return pre+(p.w?p.dat:p.bd);
+    if(DAT_P.has(lo))return pre+p.dat;
+    if(ACC_P.has(lo))return pre+p.acc;
+    if(w&&/^[A-ZÄÖÜ][a-zäöüß]{2,}$/.test(w)&&!/^(heute|gestern|morgen|dann|danach|auch|aber|und|oder|dass|ob|nur|jetzt|damals|sodann|nein|ja|wenn|weil|als|so|nach|vor|seit)$/.test(lo))return pre+p.gen;
+    return pre+p.nom}).replace(/(\d+)k\b/g,'$1.000');
 }
 const words=s=>s.split(/\s+/).filter(Boolean);
 function moveVerb(x){
@@ -120,12 +125,13 @@ function sentence(e,c,prev){
   switch(e.act){
     case'erkl':{const q=prev&&prev.act==='frage'&&prev.role!==e.role?P(prev.role,c):null;
       if(!x)return'';
-      return q?`Auf Frage ${q.gen} ${v('erklärt','erklären')} ${p.nom}, ${indirect(x,p)}.`:`${S} ${v('erklärt','erklären')}, ${indirect(x,p)}.`}
-    case'frage':return`${S} ${v('fragt','fragen')}, ${WQ.test(x)?moveVerb(x):'ob '+moveVerb(x)}.`;
-    case'hinw':return/^auf\s/i.test(x)?`${S} weist ${x} hin.`:`${S} weist darauf hin, ${dassC(x)}.`;
-    case'rauff':return`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`;
+      const body=hasVerb(x)?', '+indirect(x,p):': '+cap(x);
+      return q?`Auf Frage ${q.gen} ${v('erklärt','erklären')} ${p.nom}${body}.`:`${S} ${v('erklärt','erklären')}${body}.`}
+    case'frage':return hasVerb(x)?`${S} ${v('fragt','fragen')}, ${WQ.test(x)?moveVerb(x):'ob '+moveVerb(x)}.`:`${S} ${v('fragt','fragen')}: ${cap(x)}?`;
+    case'hinw':return/^auf\s/i.test(x)?`${S} weist ${x} hin.`:hasVerb(x)?`${S} weist darauf hin, ${dassC(x)}.`:`${S} weist auf Folgendes hin: ${cap(x)}.`;
+    case'rauff':return hasVerb(x)?`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`:`${S} äußert folgende vorläufige Rechtsauffassung: ${cap(x)}.`;
     case'antr':return`${S} ${v('beantragt','beantragen')}, ${x}.`;
-    case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:`${S} ${v('bestreitet','bestreiten')} ${x}.`;
+    case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:(/\b(nicht|kein\w*|nie)\b/i.test(x)?`${S} ${v('bestreitet','bestreiten')} und ${v('trägt','tragen')} vor: ${cap(x)}.`:`${S} ${v('bestreitet','bestreiten')} ${x}.`);
     case'einr':return hasVerb(x)?`${S} ${v('räumt','räumen')} ein, ${dassC(x)}.`:`${S} ${v('räumt','räumen')} ${x} ein.`;
     case'unstr':return hasVerb(x)?`Unstreitig ist, ${dassC(x)}.`:`Unstreitig ist ${x}.`;
     case'vgl':return`${S} ${v('unterbreitet','unterbreiten')} folgenden Vergleichsvorschlag: ${cap(x)}.`;
@@ -133,7 +139,7 @@ function sentence(e,c,prev){
     case'abl':return`${S} ${v('lehnt','lehnen')} ${x||'den Vorschlag'} ab.`;
     case'woertl':return`${S} ${v('erklärt','erklären')} wörtlich: „${raw.replace(/^["„]|["“]$/g,'')}“`;
     case'besch':return`Es ergeht folgender Beschluss: ${cap(x)}.`;
-    case'notiz':return cap(expand((e.note||'').trim(),c,e.role));
+    case'notiz':return cap(expand((e.note||'').trim(),{...c,wir:''},'G'));
   }
   return x;
 }
@@ -165,7 +171,7 @@ const EV={
   sw:{l:'Streitwert',m:ZA,f:[['betrag','Betrag in EUR','text'],['art','Festsetzung','opt','vorl',[['vorl','vorläufig'],['end','endgültig']]]],s:d=>`Der Streitwert wird ${d.art==='end'?'':'vorläufig '}auf ${d.betrag||'…'} EUR festgesetzt.`},
   erledV:{l:'Erledigung § 168 II',m:VG,f:[],s:(d,c)=>{const k=P('KL',c);return`${cap(P('KV',c).nom)} erklärt den Nachprüfungsantrag für erledigt und beantragt festzustellen, dass ${k.nom} in ${poss(k)} Rechten verletzt ist (§ 168 Abs. 2 Satz 2 GWB).`}},
   ruecknV:{l:'Rücknahme NPA',m:VG,f:[],s:(d,c)=>`${cap(P('KV',c).nom)} nimmt den Nachprüfungsantrag zurück.`},
-  nachl:{l:'Schriftsatzfrist',f:[['wer','Wem','party'],['thema','Wozu','text'],['bis','Bis','date']],s:(d,c)=>isV(c)?`${cap(P(d.wer||'KL',c).dat)} wird Gelegenheit gegeben, ${d.thema?`zu ${ex(d.thema,c)} `:''}bis zum ${dfmt(d.bis)} schriftsätzlich Stellung zu nehmen.`:`${cap(P(d.wer||'BK',c).dat)} wird nachgelassen, ${d.thema?`zu ${ex(d.thema,c)} `:''}bis zum ${dfmt(d.bis)} Stellung zu nehmen (§ 283 ZPO).`},
+  nachl:{l:'Schriftsatzfrist',f:[['wer','Wem','party'],['thema','Wozu (z. B. dem Ergebnis der Beweisaufnahme)','text'],['bis','Bis','date']],s:(d,c)=>isV(c)?`${cap(P(d.wer||'KL',c).dat)} wird Gelegenheit gegeben, ${d.thema?zuT(ex(d.thema,c)):''}bis zum ${dfmt(d.bis)} schriftsätzlich Stellung zu nehmen.`:`${cap(P(d.wer||'BK',c).dat)} wird nachgelassen, ${d.thema?zuT(ex(d.thema,c)):''}bis zum ${dfmt(d.bis)} Stellung zu nehmen (§ 283 ZPO).`},
   fristv:{l:'Entscheidungsfrist verlängert',m:VG,f:[['bis','Bis','date']],s:(d,c)=>`${cap(P('G',c).nom)} verlängert die Entscheidungsfrist bis zum ${dfmt(d.bis)} (§ 167 Abs. 1 Satz 2 GWB).`},
   entsch:{l:'Entscheidung angekündigt',m:VG,f:[['bis','Voraussichtlich bis (optional)','date']],s:(d,c)=>`${cap(P('G',c).nom)} erklärt, die Entscheidung der Vergabekammer ergehe schriftlich und werde den Beteiligten zugestellt${d.bis?`; sie sei bis zum ${dfmt(d.bis)} zu erwarten`:''}.`},
   verk:{l:'Verkündungstermin',m:ZA,f:[['dat','Datum','date'],['uhr','Uhrzeit','time'],['saal','Saal','text']],s:(d,c)=>`Termin zur Verkündung einer Entscheidung wird bestimmt auf den ${dfmt(d.dat)}${d.uhr?`, ${d.uhr} Uhr`:''}${d.saal?`, Saal ${d.saal}`:''}.`},
@@ -213,3 +219,9 @@ function textOf(e,c,i){
   return sentence(e,c,prevSay(c,i==null?c.entries.indexOf(e):i));
 }
 const isAnswer=(e,c,i)=>{if(e.kind!=='say'||e.act!=='erkl')return false;const p=prevSay(c,i);return!!(p&&p.act==='frage'&&p.role!==e.role)};
+
+/* Parteibezeichnung im Rubrum: – Kläger – / – Beklagter – / – Beigeladene – */
+function rubrum(r,c){const p=P(r,c);return cap(p.w?p.bn:({BK:'Beklagter',BG:'Beigeladener'}[r]&&!isV(c)||r==='BG'?({BK:'Beklagter',BG:'Beigeladener'}[r]||p.bn):p.bn))}
+
+/* „zu Beweisaufnahme“ → „zum Ergebnis der Beweisaufnahme“ bzw. „zum Thema …“ */
+function zuT(t){t=t.trim();if(/^(zu|zum|zur)\s/i.test(t))return t+' ';if(/^(dem|der|den|einem|einer|seinem|ihrem|dessen|deren|diesem|dieser)\s/i.test(t))return 'zu '+t+' ';if(/^beweisaufnahme$/i.test(t))return 'zum Ergebnis der Beweisaufnahme ';if(/^(schriftsatz|hinweis)/i.test(t))return 'zum '+t+' ';return `zum Thema „${t}“ `}

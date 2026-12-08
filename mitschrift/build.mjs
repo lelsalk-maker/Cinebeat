@@ -1,7 +1,7 @@
 // Baut die Verhandlungsmitschrift als offline-fähige iPhone-Web-App nach docs/mitschrift/.
 // Aufruf: node mitschrift/build.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-const VERSION = 'mitschrift-v2';
+import { createHash } from 'node:crypto';
 const out = new URL('../docs/mitschrift/', import.meta.url);
 mkdirSync(out, { recursive: true });
 const rd = (f) => readFileSync(new URL('./src/' + f, import.meta.url), 'utf8');
@@ -19,6 +19,7 @@ ${rd('ui.js')}
 </script>
 `;
 writeFileSync(new URL('./app.html', import.meta.url), app);
+const VERSION = 'mitschrift-' + createHash('sha256').update(app).digest('hex').slice(0, 10); // ändert sich mit jedem Inhalt ⇒ automatisches Update
 const head = `<!doctype html>
 <html lang="de">
 <head>
@@ -36,7 +37,15 @@ const head = `<!doctype html>
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 `;
-const sw = `<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');</script>`;
+// Selbst-Update: beim Öffnen und alle 30 min nach neuer Version sehen; neue Version lädt, sobald nichts getippt wird
+const sw = `<script>
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  let ready=false,had=!!navigator.serviceWorker.controller;
+  const busy=()=>{const a=document.activeElement;return(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.value)||!document.getElementById('sheetWrap').hidden};
+  navigator.serviceWorker.register('sw.js').then(r=>{const chk=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();else if(ready)location.reload()});setInterval(chk,1800000)});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had){had=true;return}ready=true;if(!busy())location.reload();else dispatchEvent(new Event('app-update'))});
+}
+</script>`;
 // <title> und <meta> der Quelle gehören in den Kopf, der Rest in den Körper
 const i = app.indexOf('<style>');
 writeFileSync(new URL('index.html', out), head + app.slice(0, i) + '</head>\n<body>\n' + app.slice(i) + '\n' + sw + '\n</body>\n</html>\n');
@@ -50,7 +59,7 @@ writeFileSync(new URL('manifest.webmanifest', out), JSON.stringify({
 writeFileSync(new URL('sw.js', out), `// Nur die App-Hülle wird zwischengespeichert. Mitschriften liegen im Browser-Speicher und gehen nie übers Netz.
 const CACHE = '${VERSION}';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('mitschrift-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 // Cache zuerst: startet im Saal auch ohne Empfang sofort. Neue Version beim nächsten Start.
 self.addEventListener('fetch', (e) => {

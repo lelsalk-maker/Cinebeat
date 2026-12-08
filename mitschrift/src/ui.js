@@ -16,7 +16,7 @@ const IC={
 const KEY='vmitschrift-v1';
 let db={cases:[],cur:null,set:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.cases)&&s.cases.length)db=s}catch(e){}
-db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true},db.set||{});
+db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true,summary:true},db.set||{});
 function samples(){
   const V={id:uid(),beispiel:true,gebiet:'vergabe',wir:'KL',gericht:'Vergabekammer Musterland',az:'VK 2-45/26',datum:today(),typ:'muendl',saal:'Sitzungssaal 3',gegenstand:'Unterhaltsreinigung Schulgebäude, Los 2 (EU-weites offenes Verfahren)',besetzung:'Vorsitzende Dr. Roth, hauptamtliche Beisitzerin Beck, ehrenamtlicher Beisitzer Kühn',gform:'vors',
     klName:'Hanse Gebäudedienste GmbH',kvName:'Rechtsanwältin Dr. Meyer',klPers:'der Geschäftsführer Herr Asmus',bkName:'Stadt Musterstadt',bvName:'Rechtsanwalt Vogt',bkDa:'Frau Lind von der Zentralen Vergabestelle',bgName:'Clean & Care Service GmbH',bgvName:'Rechtsanwältin Schulz',
@@ -278,32 +278,93 @@ function sheetAddZ(){
 }
 
 /* ---------- Protokoll ---------- */
+/* Dokument: Kopf, Zusammenfassung nach Themen, Verlauf, Fristen, offene Punkte */
 function protocol(c,o={}){
-  const kl=P('KL',c),bk=P('BK',c),out=[];
+  const V=isV(c),kl=P('KL',c),bk=P('BK',c),out=[],E=c.entries;
+  const sum=o.summary!==false;
   out.push(c.gericht||'[Gericht]',`Az.: ${c.az||'[Az.]'}`,'',`Mitschrift – ${typTitle(c)} vom ${dfmt(c.datum)}${c.saal?`, ${/saal|raum/i.test(c.saal)?'':'Saal '}${c.saal}`:''}`,'');
-  if(c.besetzung)out.push(`Gegenwärtig: ${c.besetzung}`,'');
-  if(isV(c)){out.push('In dem Nachprüfungsverfahren',`${c.klName||'[Antragstellerin]'} – ${cap(kl.bn)} –`,'gegen',`${c.bkName||'[Antragsgegnerin]'} – ${cap(bk.bn)} –`);if(c.bgName)out.push(`beigeladen: ${c.bgName} – ${cap(P('BG',c).bn)} –`);if(c.gegenstand)out.push(`wegen: ${c.gegenstand}`);out.push('')}
-  else out.push('In dem Rechtsstreit',`${c.klName||'[Kläger]'} – ${cap(kl.bn)} –`,'gegen',`${c.bkName||'[Beklagte]'} – ${cap(bk.bn)} –`,'');
-  const notes=[],ask=[],dl=[];
-  c.entries.forEach((e,i)=>{const tx=textOf(e,c,i);
+  if(V){out.push('In dem Nachprüfungsverfahren',`${c.klName||'[Antragstellerin]'} – ${rubrum('KL',c)} –`,'gegen',`${c.bkName||'[Antragsgegnerin]'} – ${rubrum('BK',c)} –`);if(c.bgName)out.push(`beigeladen: ${c.bgName} – ${rubrum('BG',c)} –`);if(c.gegenstand)out.push(`wegen: ${c.gegenstand}`)}
+  else out.push('In dem Rechtsstreit',`${c.klName||'[Kläger]'} – ${rubrum('KL',c)} –`,'gegen',`${c.bkName||'[Beklagte]'} – ${rubrum('BK',c)} –`);
+  out.push('');
+  if(c.besetzung)out.push(`Gegenwärtig: ${c.besetzung}`);
+  const a=E.find(e=>e.ev==='aufruf'),z=[...E].reverse().find(e=>e.ev==='ende');
+  if(a||z)out.push(`Dauer: ${a?a.t:'…'} bis ${z?z.t:'…'} Uhr`);
+  if(c.besetzung||a||z)out.push('');
+  // Sammeln
+  const T={hinw:[],antr:[],streit:[],unstr:[],beweis:[],vgl:[],ergebnis:[],weiter:[],wichtig:[]},notes=[],ask=[],dl=[];
+  const verlauf=[];
+  E.forEach((e,i)=>{const tx=textOf(e,c,i);
     if(e.kind==='say'&&e.act==='notiz'){notes.push(`${e.t} ${tx}`);return}
-    out.push((o.times?e.t+'  ':'')+tx);
-    if(e.ask)ask.push(`${e.t} ${tx}`);
+    verlauf.push((o.times?e.t+'  ':'')+tx);
+    if(e.ask)ask.push(`${e.t}: ${tx}`);
     const d=e.d||{};
-    if(e.ev==='vgl'&&d.wid)dl.push(`Widerruf Vergleich bis ${dfmt(d.wid)}`);
-    if(e.ev==='nachl'&&d.bis)dl.push(`Schriftsatzfrist (${P(d.wer||'BK',c).bn}) bis ${dfmt(d.bis)}`);
-    if(e.ev==='fristv'&&d.bis)dl.push(`Entscheidungsfrist verlängert bis ${dfmt(d.bis)}`);
+    if(e.kind==='say'){
+      if(e.act==='hinw'||e.act==='rauff'||e.act==='besch')T.hinw.push(tx);
+      else if(e.act==='antr')T.antr.push(tx);
+      else if(e.act==='bestr')T.streit.push(tx);
+      else if(e.act==='unstr'||e.act==='einr')T.unstr.push(tx);
+      else if(e.act==='vgl'||e.act==='zust'||e.act==='abl')T.vgl.push(tx);
+      else if(e.role&&(e.role[0]==='Z'||e.role==='SV'))T.beweis.push(tx);
+      else if(e.imp)T.wichtig.push(tx);
+    }else{
+      const g=EVG[e.ev];
+      if(e.ev==='antr'||e.ev==='antrV')T.antr.push(tx);
+      else if(['anhoer','belehr','entl','bb','akte'].includes(e.ev))T.beweis.push(tx);
+      else if(['vgl','keine','guete'].includes(e.ev))T.vgl.push(tx);
+      else if(['vu','rueckn','anerk','erled','erledV','ruecknV'].includes(e.ev))T.ergebnis.push(tx);
+      else if(['verk','entsch','fristv','nachl','sw'].includes(e.ev))T.weiter.push(tx);
+      void g;
+    }
+    if(e.ev==='vgl'&&d.wid)dl.push(`Widerruf des Vergleichs bis ${dfmt(d.wid)}`);
+    if(e.ev==='nachl'&&d.bis)dl.push(`Stellungnahme ${P(d.wer||'BK',c).gen} bis ${dfmt(d.bis)}`);
+    if(e.ev==='fristv'&&d.bis)dl.push(`Entscheidungsfrist der Vergabekammer bis ${dfmt(d.bis)}`);
     if(e.ev==='entsch'&&d.bis)dl.push(`Entscheidung der Vergabekammer erwartet bis ${dfmt(d.bis)}`);
-    if(e.ev==='verk'&&d.dat)dl.push(`Verkündungstermin ${dfmt(d.dat)}${d.uhr?' '+d.uhr+' Uhr':''}`);
+    if(e.ev==='verk'&&d.dat)dl.push(`Verkündungstermin am ${dfmt(d.dat)}${d.uhr?', '+d.uhr+' Uhr':''}${d.saal?', Saal '+d.saal:''}`);
   });
-  const tail=[];
-  if(dl.length)tail.push('','Fristen und Termine:',...dl.map(x=>'– '+x));
-  if(ask.length)tail.push('','Nachfragen / prüfen:',...ask.map(x=>'– '+x));
-  if(o.notes&&notes.length)tail.push('','Eigene Notizen (nicht Teil der Mitschrift):',...notes.map(x=>'– '+x));
-  return out.join('\n')+(tail.length?'\n\n———'+tail.join('\n'):'');
+  const sec=(t,l)=>{if(l.length)out.push(t,...l.map(x=>'– '+x),'')};
+  let n=0;const H=t=>`${['I','II','III','IV','V','VI'][n++]}. ${t}`;
+  if(sum){
+    out.push(H('Zusammenfassung'),'');
+    const blick=[];
+    const has=k=>E.find(e=>e.ev===k);
+    const zs=[...new Set(E.filter(e=>(e.role&&e.role[0]==='Z')||e.ev==='belehr').map(e=>P(e.role&&e.role[0]==='Z'?e.role:((e.d||{}).z||'Z1'),c).nom))];
+    if(zs.length)blick.push('Vernommen: '+zs.join(', '));
+    const nStreit=T.streit.length,nHinw=T.hinw.length;
+    if(nHinw)blick.push(`${nHinw} Hinweis${nHinw>1?'e':''} ${V?'der Vergabekammer':'des Gerichts'}`);
+    if(nStreit)blick.push(`${nStreit} ausdrücklich bestrittene${nStreit>1?' Punkte':'r Punkt'}`);
+    let erg='';const vg=has('vgl');
+    if(vg)erg='Vergleich geschlossen'+(vg.d&&vg.d.wid?`, widerruflich bis ${dfmt(vg.d.wid)}`:'');
+    else if(has('vu'))erg='Antrag auf Erlass eines Versäumnisurteils';
+    else if(has('rueckn')||has('ruecknV'))erg=V?'Nachprüfungsantrag zurückgenommen':'Klage zurückgenommen';
+    else if(has('anerk'))erg='Anerkenntnis';
+    else if(has('erled')||has('erledV'))erg='Erledigung erklärt';
+    else{const k=has('verk'),en=has('entsch');if(k&&k.d&&k.d.dat)erg=`Verkündungstermin am ${dfmt(k.d.dat)}`;else if(en)erg='Entscheidung ergeht schriftlich';else if(has('bb'))erg='Beweisbeschluss';}
+    if(has('keine')&&!vg)erg=(erg?erg+'; ':'')+'keine Einigung';
+    if(erg)blick.push('Ergebnis: '+erg);
+    if(ask.length)blick.push(`${ask.length} Punkt${ask.length>1?'e':''} zum Nachfragen`);
+    if(blick.length)out.push('Auf einen Blick',...blick.map(x=>'– '+x),'');
+    const anw=E.find(e=>e.ev==='anw');if(anw)out.push(textOf(anw,c),'');
+    sec(V?'Hinweise der Vergabekammer':'Hinweise des Gerichts',T.hinw);
+    sec('Anträge',T.antr);
+    sec('Streitig',T.streit);
+    sec('Unstreitig / eingeräumt',T.unstr);
+    sec(V?'Akteneinsicht, Beweis und Anhörung':'Beweisaufnahme und Anhörung',T.beweis);
+    sec('Besonders festgehalten',T.wichtig);
+    sec(V?'Gespräche über eine Einigung':'Vergleichsgespräche',T.vgl);
+    sec('Ergebnis',T.ergebnis);
+    sec('Weiteres Verfahren',T.weiter);
+    sec('Fristen und Termine',dl);
+    sec('Offene Punkte / nachfragen',ask);
+    const done=T.ergebnis.length||T.weiter.length||E.some(e=>e.ev==='vgl');
+    if(!done)out.push('Ergebnis: [?] – in der Mitschrift ist noch kein Ergebnis und kein weiteres Verfahren festgehalten.','');
+  }
+  out.push(H('Verlauf der Sitzung'),'',...verlauf);
+  if(!sum&&(dl.length||ask.length)){out.push('');sec('Fristen und Termine',dl);sec('Offene Punkte / nachfragen',ask)}
+  if(o.notes&&notes.length){out.push('',H('Eigene Notizen (nicht Teil der Mitschrift)'),'',...notes.map(x=>'– '+x))}
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
-const protOpts=()=>({times:db.set.times,notes:db.set.notes});
-function renderProt(){$('#optTimes').checked=db.set.times;$('#optNotes').checked=db.set.notes;$('#protOut').textContent=protocol(C(),protOpts())}
+const protOpts=()=>({times:db.set.times,notes:db.set.notes,summary:db.set.summary});
+function renderProt(){$('#optSum').checked=db.set.summary;$('#optTimes').checked=db.set.times;$('#optNotes').checked=db.set.notes;$('#protOut').textContent=protocol(C(),protOpts())}
 
 /* ---------- KI-Paket ---------- */
 const GOALS={
@@ -366,7 +427,7 @@ function setF(c,k,v){if(k.startsWith('g.')){c.g=c.g||{};if(v)c.g[k.slice(2)]=v;e
 
 /* ---------- Toast, Kopieren, Teilen ---------- */
 let tt;
-function toast(msg,undo){const b=$('#toastBox');b.innerHTML=`<div class="toast"><span>${esc(msg)}</span>${undo?'<button id="undo">Rückgängig</button>':''}</div>`;clearTimeout(tt);tt=setTimeout(()=>b.innerHTML='',undo?4500:2200);if(undo)$('#undo').onclick=()=>{undo();b.innerHTML=''}}
+function toast(msg,undo,label,ms){const b=$('#toastBox');b.innerHTML=`<div class="toast"><span>${esc(msg)}</span>${undo?`<button id="undo">${esc(label||'Rückgängig')}</button>`:''}</div>`;clearTimeout(tt);tt=setTimeout(()=>b.innerHTML='',ms||(undo?4500:2200));if(undo)$('#undo').onclick=()=>{undo();b.innerHTML=''}}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Kopiert')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Kopiert')}catch(_){toast('Kopieren nicht möglich')}ta.remove()}}
 function download(name,type,data){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Speichern nicht möglich – bitte kopieren')}}
 async function shareOrSave(name,type,data){try{const f=new File([data],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}download(name,type,data)}
@@ -423,9 +484,10 @@ inp.addEventListener('keydown',e=>{
 });
 $('#optTimes').onchange=e=>{db.set.times=e.target.checked;save();renderProt()};
 $('#optNotes').onchange=e=>{db.set.notes=e.target.checked;save();renderProt()};
+$('#optSum').onchange=e=>{db.set.summary=e.target.checked;save();renderProt()};
 $('#cpProt').onclick=()=>copy(protocol(C(),protOpts()));
 $('#shTxt').onclick=()=>shareOrSave(fname(C(),'txt'),'text/plain;charset=utf-8',protocol(C(),protOpts()));
-$('#shDoc').onclick=()=>{const t=protocol(C(),protOpts());shareOrSave(fname(C(),'doc'),'application/msword',`<html><head><meta charset="utf-8"></head><body style="font-family:'Times New Roman';font-size:12pt">${t.split('\n').map(l=>`<p style="margin:0 0 6pt">${esc(l)||'&nbsp;'}</p>`).join('')}</body></html>`)};
+$('#shDoc').onclick=()=>{const t=protocol(C(),protOpts());shareOrSave(fname(C(),'doc'),'application/msword',`<html><head><meta charset="utf-8"></head><body style="font-family:'Times New Roman';font-size:12pt">${t.split('\n').map(l=>/^(I|II|III|IV|V|VI)\. /.test(l)?`<h2 style="font-size:13pt;margin:12pt 0 6pt">${esc(l)}</h2>`:/^[A-ZÄÖÜ][^–.:]{2,60}$/.test(l)&&!/^(In dem|gegen|Az)/.test(l)?`<p style="margin:8pt 0 3pt"><b>${esc(l)}</b></p>`:`<p style="margin:0 0 6pt">${esc(l)||'&nbsp;'}</p>`).join('')}</body></html>`)};
 $('#pseudo').onchange=renderKi;
 $('#cpKi').onclick=()=>copy(kiText(C(),st.goal,$('#pseudo').checked));
 $('#reins').onclick=()=>{let t=$('#kiBack').value;const seen=new Set();for(const [v,ph] of pseudoMap(C())){if(seen.has(ph))continue;seen.add(ph);t=t.split(ph).join(v)}$('#kiBack').value=t;copy(t)};
@@ -454,4 +516,5 @@ const net=()=>{const on=navigator.onLine;$('#net').classList.toggle('off',!on);$
 addEventListener('online',net);addEventListener('offline',net);net();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 setInterval(renderBar,30000);
+addEventListener('app-update',()=>toast('Neue Version bereit',()=>location.reload(),'Jetzt laden',15000));
 go('cap');

@@ -1,7 +1,7 @@
 // Nur die App-Hülle wird zwischengespeichert. Mitschriften liegen im Browser-Speicher und gehen nie übers Netz.
-const CACHE = 'mitschrift-v2';
+const CACHE = 'mitschrift-fce1f2fd66';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('mitschrift-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 // Cache zuerst: startet im Saal auch ohne Empfang sofort. Neue Version beim nächsten Start.
 self.addEventListener('fetch', (e) => {

@@ -257,12 +257,12 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
 
   <section class="view" id="v-prot" hidden>
     <h1>Protokoll</h1>
-    <p class="lead">Fertiger Text aus deiner Mitschrift. Eigene Mitschrift, kein amtliches Sitzungsprotokoll (§§ 159 ff. ZPO).</p>
+    <p class="lead">Fertiges Dokument aus deiner Mitschrift: Zusammenfassung nach Themen, dann der Verlauf. Eigene Mitschrift, kein amtliches Sitzungsprotokoll (§§ 159 ff. ZPO).</p>
     <div class="toolbar">
       <button class="btn pri" id="cpProt"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></svg>Kopieren</button>
       <button class="btn" id="shDoc">Word teilen</button>
       <button class="btn" id="shTxt">Text teilen</button>
-      <label class="chk"><input type="checkbox" id="optTimes"> Uhrzeiten</label>
+      <label class="chk"><input type="checkbox" id="optSum"> Zusammenfassung</label><label class="chk"><input type="checkbox" id="optTimes"> Uhrzeiten</label>
       <label class="chk"><input type="checkbox" id="optNotes"> Notizen anhängen</label>
     </div>
     <div class="paper" id="protOut"></div>
@@ -376,7 +376,7 @@ const roleLabel=(r,c)=>{if(r[0]==='Z')return(((c.zeugen||[])[+r.slice(1)-1]||{})
 const partyOf={KV:'KL',BV:'BK',BGV:'BG'};
 
 /* ---------- Kürzel ---------- */
-const K_COMMON=[['SS','Schriftsatz'],['v.','vom'],['d.A.','d. A.'],['Anl.','Anlage'],['unstr.','unstreitig'],['bestr.','bestritten'],['Vortr.','Vortrag'],['Beh.','Behauptung'],['Bew.','Beweis'],['BA','Beweisaufnahme'],['GA','Gutachten'],['Zg.','Zeuge'],['Zgn.','Zeugin'],['ggf.','gegebenenfalls'],['bzgl.','bezüglich'],['wg.','wegen'],['zw.','zwischen'],['u.','und'],['GF','Geschäftsführung'],['T€','Tsd. €'],['=>','daher'],['->','daraufhin']];
+const K_COMMON=[['str.','streitig'],['Fdg','Forderung'],['Fdg.','Forderung'],['Werklohnfdg','Werklohnforderung'],['Mgl.','Mängel'],['unvollst.','unvollständig'],['mglw.','möglicherweise'],['wg.','wegen'],['Nachw.','Nachweis'],['Ang.','Angebot'],['LV','Leistungsverzeichnis'],['Vorabinfo','Vorabinformation'],['SS','Schriftsatz'],['v.','vom'],['d.A.','d. A.'],['Anl.','Anlage'],['unstr.','unstreitig'],['bestr.','bestritten'],['Vortr.','Vortrag'],['Beh.','Behauptung'],['Bew.','Beweis'],['BA','Beweisaufnahme'],['GA','Gutachten'],['Zg.','Zeuge'],['Zgn.','Zeugin'],['ggf.','gegebenenfalls'],['bzgl.','bezüglich'],['wg.','wegen'],['zw.','zwischen'],['u.','und'],['GF','Geschäftsführung'],['T€','Tsd. €'],['=>','daher'],['->','daraufhin']];
 const K_PARTEI=[['Kl.','{KL}'],['Kl','{KL}'],['Bekl.','{BK}'],['Bekl','{BK}'],['Vgl','Vergleich'],['Vgl.','Vergleich'],['VglV','Vergleichsvorschlag'],['Wid.','Widerruf']];
 const K={
   zivil:[...K_PARTEI,['KlErw','Klageerweiterung'],['KlRückn','Klagerücknahme'],['VU','Versäumnisurteil'],['BB','Beweisbeschluss'],['SW','Streitwert'],['Anerk.','Anerkenntnis'],['Erl.','Erledigung'],['Inaug.','Inaugenscheinnahme'],['SVG','Sachverständigengutachten'],['Zahlg','Zahlung'],['Rg.','Rechnung'],['SE','Schadensersatz'],['WL','Werklohn'],['Abn.','Abnahme'],['Nachb.','Nachbesserung'],['Mind.','Minderung'],['Rücktr.','Rücktritt'],['Verj.','Verjährung'],['Aufr.','Aufrechnung'],['ZBR','Zurückbehaltungsrecht'],['VZ','Verzug'],['SchmG','Schmerzensgeld'],['VKU','Verkehrsunfall']],
@@ -384,8 +384,9 @@ const K={
   vergabe:[['ASt','{KL}'],['AG','{BK}'],['Ag','{BK}'],['BGl','{BG}'],['Beigel.','{BG}'],['VK','Vergabekammer'],['NPA','Nachprüfungsantrag'],['VgA','Vergabeakte'],['VV','Vergabevermerk'],['VgU','Vergabeunterlagen'],['LV','Leistungsverzeichnis'],['ZK','Zuschlagskriterien'],['EK','Eignungskriterien'],['Zuschl.','Zuschlag'],['ZV','Zuschlagsverbot'],['Ang.','Angebot'],['AngW','Angebotswertung'],['Wertg','Wertung'],['Eign.','Eignung'],['Mindestanf.','Mindestanforderungen'],['Ref.','Referenzen'],['Gew.','Gewichtung'],['UNA','ungewöhnlich niedriges Angebot'],['Aufkl.','Aufklärung'],['Ausschl.','Ausschluss'],['Nachf.','Nachforderung'],['VorabI','Vorabinformation nach § 134 GWB'],['Präkl.','Präklusion'],['AE','Akteneinsicht'],['BuG','Betriebs- und Geschäftsgeheimnisse'],['Bek.','Bekanntmachung'],['EU-Bek.','EU-Bekanntmachung']]
 };
 const builtin=c=>[...(K[c.gebiet]||K.zivil),...K_COMMON];
-const FIN=new Set('ist sind war waren hat haben hatte hatten habe wird werden wurde wurden kann können konnte konnten muss müssen musste mussten soll sollen sollte sollten will wollen wollte darf dürfen durfte dürfte könnte müsste möchte möchten sei seien gibt gab liegt lag geht ging kam kommt weiß wusste hätte wäre'.split(' '));
-const KONJ={ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
+const FIN=new Set('ist sind war waren hat haben hatte hatten habe wird werden wurde wurden kann können konnte konnten muss müssen musste mussten soll sollen sollte sollten will wollen wollte darf dürfen durfte dürfte könnte müsste möchte möchten sei seien gibt gab liegt lag liegen lagen geht ging kam kommt weiß wusste hätte wäre steht stand stehen fehlt fehlen fehlte gilt galt reicht reichte läuft lief trifft traf stimmt passt bestand besteht erfolgte erhielt erhielten zahlte zahlten lieferte rügte rügten sagte sagten bestätigte schickte sandte nahm bekam fand ließ wollten konnten mussten durften sollten gehört gehörte verlangt verlangte fordert forderte'.split(' '));
+const KONJ={lagen:'lägen',lag:'liege',gab:'gebe',kam:'komme',wusste:'wisse',ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
+const DAT_P=new Set('mit von bei nach zu aus seit gegenüber gemäß laut entgegen'.split(' ')),ACC_P=new Set('für gegen durch ohne um wider'.split(' '));
 const ARTS={des:'bg',dem:'bd',den:'bd',der:'w',die:'bn'};
 function userK(c){return(c.kuerzel||'').split('\n').map(l=>l.split('=')).filter(a=>a.length>1&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join('=').trim()])}
 function expand(x,c,role){
@@ -396,9 +397,13 @@ function expand(x,c,role){
     const re=new RegExp('(^|[\\s(„"])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s,.;:!?)“"])','g');
     x=x.replace(re,(m,a)=>a+v);
   }
-  return x.replace(/(\b(?:des|dem|den|der|die)\s+)?\{(KL|BK|KV|BV|BGV|BG|G|SV)\}/gi,(m,art,r)=>{const p=P(r.toUpperCase(),c);
-    if(art){const a=art.trim().toLowerCase();const f=ARTS[a]==='w'?(p.w?p.bd:p.bn):p[ARTS[a]]||p.bn;return art+f}
-    return p.nom}).replace(/(\d+)k\b/g,'$1.000');
+  return x.replace(/((?:^|[^\wäöüÄÖÜß])([\wäöüÄÖÜß]+)\s+)?\{(KL|BK|KV|BV|BGV|BG|G|SV)\}/gi,(m,pre,w,r,off)=>{const p=P(r.toUpperCase(),c),lo=(w||'').toLowerCase();pre=pre||'';
+    if(ARTS[lo]){const f=ARTS[lo]==='w'?(p.w?p.bd:p.bn):p[ARTS[lo]]||p.bn;return pre+f}
+    if(/^(vom|zum|beim|im)$/.test(lo))return pre+(p.w?p.dat:p.bd);
+    if(DAT_P.has(lo))return pre+p.dat;
+    if(ACC_P.has(lo))return pre+p.acc;
+    if(w&&/^[A-ZÄÖÜ][a-zäöüß]{2,}$/.test(w)&&!/^(heute|gestern|morgen|dann|danach|auch|aber|und|oder|dass|ob|nur|jetzt|damals|sodann|nein|ja|wenn|weil|als|so|nach|vor|seit)$/.test(lo))return pre+p.gen;
+    return pre+p.nom}).replace(/(\d+)k\b/g,'$1.000');
 }
 const words=s=>s.split(/\s+/).filter(Boolean);
 function moveVerb(x){
@@ -436,12 +441,13 @@ function sentence(e,c,prev){
   switch(e.act){
     case'erkl':{const q=prev&&prev.act==='frage'&&prev.role!==e.role?P(prev.role,c):null;
       if(!x)return'';
-      return q?`Auf Frage ${q.gen} ${v('erklärt','erklären')} ${p.nom}, ${indirect(x,p)}.`:`${S} ${v('erklärt','erklären')}, ${indirect(x,p)}.`}
-    case'frage':return`${S} ${v('fragt','fragen')}, ${WQ.test(x)?moveVerb(x):'ob '+moveVerb(x)}.`;
-    case'hinw':return/^auf\s/i.test(x)?`${S} weist ${x} hin.`:`${S} weist darauf hin, ${dassC(x)}.`;
-    case'rauff':return`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`;
+      const body=hasVerb(x)?', '+indirect(x,p):': '+cap(x);
+      return q?`Auf Frage ${q.gen} ${v('erklärt','erklären')} ${p.nom}${body}.`:`${S} ${v('erklärt','erklären')}${body}.`}
+    case'frage':return hasVerb(x)?`${S} ${v('fragt','fragen')}, ${WQ.test(x)?moveVerb(x):'ob '+moveVerb(x)}.`:`${S} ${v('fragt','fragen')}: ${cap(x)}?`;
+    case'hinw':return/^auf\s/i.test(x)?`${S} weist ${x} hin.`:hasVerb(x)?`${S} weist darauf hin, ${dassC(x)}.`:`${S} weist auf Folgendes hin: ${cap(x)}.`;
+    case'rauff':return hasVerb(x)?`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`:`${S} äußert folgende vorläufige Rechtsauffassung: ${cap(x)}.`;
     case'antr':return`${S} ${v('beantragt','beantragen')}, ${x}.`;
-    case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:`${S} ${v('bestreitet','bestreiten')} ${x}.`;
+    case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:(/\b(nicht|kein\w*|nie)\b/i.test(x)?`${S} ${v('bestreitet','bestreiten')} und ${v('trägt','tragen')} vor: ${cap(x)}.`:`${S} ${v('bestreitet','bestreiten')} ${x}.`);
     case'einr':return hasVerb(x)?`${S} ${v('räumt','räumen')} ein, ${dassC(x)}.`:`${S} ${v('räumt','räumen')} ${x} ein.`;
     case'unstr':return hasVerb(x)?`Unstreitig ist, ${dassC(x)}.`:`Unstreitig ist ${x}.`;
     case'vgl':return`${S} ${v('unterbreitet','unterbreiten')} folgenden Vergleichsvorschlag: ${cap(x)}.`;
@@ -449,7 +455,7 @@ function sentence(e,c,prev){
     case'abl':return`${S} ${v('lehnt','lehnen')} ${x||'den Vorschlag'} ab.`;
     case'woertl':return`${S} ${v('erklärt','erklären')} wörtlich: „${raw.replace(/^["„]|["“]$/g,'')}“`;
     case'besch':return`Es ergeht folgender Beschluss: ${cap(x)}.`;
-    case'notiz':return cap(expand((e.note||'').trim(),c,e.role));
+    case'notiz':return cap(expand((e.note||'').trim(),{...c,wir:''},'G'));
   }
   return x;
 }
@@ -481,7 +487,7 @@ const EV={
   sw:{l:'Streitwert',m:ZA,f:[['betrag','Betrag in EUR','text'],['art','Festsetzung','opt','vorl',[['vorl','vorläufig'],['end','endgültig']]]],s:d=>`Der Streitwert wird ${d.art==='end'?'':'vorläufig '}auf ${d.betrag||'…'} EUR festgesetzt.`},
   erledV:{l:'Erledigung § 168 II',m:VG,f:[],s:(d,c)=>{const k=P('KL',c);return`${cap(P('KV',c).nom)} erklärt den Nachprüfungsantrag für erledigt und beantragt festzustellen, dass ${k.nom} in ${poss(k)} Rechten verletzt ist (§ 168 Abs. 2 Satz 2 GWB).`}},
   ruecknV:{l:'Rücknahme NPA',m:VG,f:[],s:(d,c)=>`${cap(P('KV',c).nom)} nimmt den Nachprüfungsantrag zurück.`},
-  nachl:{l:'Schriftsatzfrist',f:[['wer','Wem','party'],['thema','Wozu','text'],['bis','Bis','date']],s:(d,c)=>isV(c)?`${cap(P(d.wer||'KL',c).dat)} wird Gelegenheit gegeben, ${d.thema?`zu ${ex(d.thema,c)} `:''}bis zum ${dfmt(d.bis)} schriftsätzlich Stellung zu nehmen.`:`${cap(P(d.wer||'BK',c).dat)} wird nachgelassen, ${d.thema?`zu ${ex(d.thema,c)} `:''}bis zum ${dfmt(d.bis)} Stellung zu nehmen (§ 283 ZPO).`},
+  nachl:{l:'Schriftsatzfrist',f:[['wer','Wem','party'],['thema','Wozu (z. B. dem Ergebnis der Beweisaufnahme)','text'],['bis','Bis','date']],s:(d,c)=>isV(c)?`${cap(P(d.wer||'KL',c).dat)} wird Gelegenheit gegeben, ${d.thema?zuT(ex(d.thema,c)):''}bis zum ${dfmt(d.bis)} schriftsätzlich Stellung zu nehmen.`:`${cap(P(d.wer||'BK',c).dat)} wird nachgelassen, ${d.thema?zuT(ex(d.thema,c)):''}bis zum ${dfmt(d.bis)} Stellung zu nehmen (§ 283 ZPO).`},
   fristv:{l:'Entscheidungsfrist verlängert',m:VG,f:[['bis','Bis','date']],s:(d,c)=>`${cap(P('G',c).nom)} verlängert die Entscheidungsfrist bis zum ${dfmt(d.bis)} (§ 167 Abs. 1 Satz 2 GWB).`},
   entsch:{l:'Entscheidung angekündigt',m:VG,f:[['bis','Voraussichtlich bis (optional)','date']],s:(d,c)=>`${cap(P('G',c).nom)} erklärt, die Entscheidung der Vergabekammer ergehe schriftlich und werde den Beteiligten zugestellt${d.bis?`; sie sei bis zum ${dfmt(d.bis)} zu erwarten`:''}.`},
   verk:{l:'Verkündungstermin',m:ZA,f:[['dat','Datum','date'],['uhr','Uhrzeit','time'],['saal','Saal','text']],s:(d,c)=>`Termin zur Verkündung einer Entscheidung wird bestimmt auf den ${dfmt(d.dat)}${d.uhr?`, ${d.uhr} Uhr`:''}${d.saal?`, Saal ${d.saal}`:''}.`},
@@ -530,6 +536,12 @@ function textOf(e,c,i){
 }
 const isAnswer=(e,c,i)=>{if(e.kind!=='say'||e.act!=='erkl')return false;const p=prevSay(c,i);return!!(p&&p.act==='frage'&&p.role!==e.role)};
 
+/* Parteibezeichnung im Rubrum: – Kläger – / – Beklagter – / – Beigeladene – */
+function rubrum(r,c){const p=P(r,c);return cap(p.w?p.bn:({BK:'Beklagter',BG:'Beigeladener'}[r]&&!isV(c)||r==='BG'?({BK:'Beklagter',BG:'Beigeladener'}[r]||p.bn):p.bn))}
+
+/* „zu Beweisaufnahme“ → „zum Ergebnis der Beweisaufnahme“ bzw. „zum Thema …“ */
+function zuT(t){t=t.trim();if(/^(zu|zum|zur)\s/i.test(t))return t+' ';if(/^(dem|der|den|einem|einer|seinem|ihrem|dessen|deren|diesem|dieser)\s/i.test(t))return 'zu '+t+' ';if(/^beweisaufnahme$/i.test(t))return 'zum Ergebnis der Beweisaufnahme ';if(/^(schriftsatz|hinweis)/i.test(t))return 'zum '+t+' ';return `zum Thema „${t}“ `}
+
 /* Oberfläche: Zustand, Zeitleiste, Pult, Blätter, Protokoll, KI-Paket, Akte */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -548,7 +560,7 @@ const IC={
 const KEY='vmitschrift-v1';
 let db={cases:[],cur:null,set:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.cases)&&s.cases.length)db=s}catch(e){}
-db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true},db.set||{});
+db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true,summary:true},db.set||{});
 function samples(){
   const V={id:uid(),beispiel:true,gebiet:'vergabe',wir:'KL',gericht:'Vergabekammer Musterland',az:'VK 2-45/26',datum:today(),typ:'muendl',saal:'Sitzungssaal 3',gegenstand:'Unterhaltsreinigung Schulgebäude, Los 2 (EU-weites offenes Verfahren)',besetzung:'Vorsitzende Dr. Roth, hauptamtliche Beisitzerin Beck, ehrenamtlicher Beisitzer Kühn',gform:'vors',
     klName:'Hanse Gebäudedienste GmbH',kvName:'Rechtsanwältin Dr. Meyer',klPers:'der Geschäftsführer Herr Asmus',bkName:'Stadt Musterstadt',bvName:'Rechtsanwalt Vogt',bkDa:'Frau Lind von der Zentralen Vergabestelle',bgName:'Clean & Care Service GmbH',bgvName:'Rechtsanwältin Schulz',
@@ -810,32 +822,93 @@ function sheetAddZ(){
 }
 
 /* ---------- Protokoll ---------- */
+/* Dokument: Kopf, Zusammenfassung nach Themen, Verlauf, Fristen, offene Punkte */
 function protocol(c,o={}){
-  const kl=P('KL',c),bk=P('BK',c),out=[];
+  const V=isV(c),kl=P('KL',c),bk=P('BK',c),out=[],E=c.entries;
+  const sum=o.summary!==false;
   out.push(c.gericht||'[Gericht]',`Az.: ${c.az||'[Az.]'}`,'',`Mitschrift – ${typTitle(c)} vom ${dfmt(c.datum)}${c.saal?`, ${/saal|raum/i.test(c.saal)?'':'Saal '}${c.saal}`:''}`,'');
-  if(c.besetzung)out.push(`Gegenwärtig: ${c.besetzung}`,'');
-  if(isV(c)){out.push('In dem Nachprüfungsverfahren',`${c.klName||'[Antragstellerin]'} – ${cap(kl.bn)} –`,'gegen',`${c.bkName||'[Antragsgegnerin]'} – ${cap(bk.bn)} –`);if(c.bgName)out.push(`beigeladen: ${c.bgName} – ${cap(P('BG',c).bn)} –`);if(c.gegenstand)out.push(`wegen: ${c.gegenstand}`);out.push('')}
-  else out.push('In dem Rechtsstreit',`${c.klName||'[Kläger]'} – ${cap(kl.bn)} –`,'gegen',`${c.bkName||'[Beklagte]'} – ${cap(bk.bn)} –`,'');
-  const notes=[],ask=[],dl=[];
-  c.entries.forEach((e,i)=>{const tx=textOf(e,c,i);
+  if(V){out.push('In dem Nachprüfungsverfahren',`${c.klName||'[Antragstellerin]'} – ${rubrum('KL',c)} –`,'gegen',`${c.bkName||'[Antragsgegnerin]'} – ${rubrum('BK',c)} –`);if(c.bgName)out.push(`beigeladen: ${c.bgName} – ${rubrum('BG',c)} –`);if(c.gegenstand)out.push(`wegen: ${c.gegenstand}`)}
+  else out.push('In dem Rechtsstreit',`${c.klName||'[Kläger]'} – ${rubrum('KL',c)} –`,'gegen',`${c.bkName||'[Beklagte]'} – ${rubrum('BK',c)} –`);
+  out.push('');
+  if(c.besetzung)out.push(`Gegenwärtig: ${c.besetzung}`);
+  const a=E.find(e=>e.ev==='aufruf'),z=[...E].reverse().find(e=>e.ev==='ende');
+  if(a||z)out.push(`Dauer: ${a?a.t:'…'} bis ${z?z.t:'…'} Uhr`);
+  if(c.besetzung||a||z)out.push('');
+  // Sammeln
+  const T={hinw:[],antr:[],streit:[],unstr:[],beweis:[],vgl:[],ergebnis:[],weiter:[],wichtig:[]},notes=[],ask=[],dl=[];
+  const verlauf=[];
+  E.forEach((e,i)=>{const tx=textOf(e,c,i);
     if(e.kind==='say'&&e.act==='notiz'){notes.push(`${e.t} ${tx}`);return}
-    out.push((o.times?e.t+'  ':'')+tx);
-    if(e.ask)ask.push(`${e.t} ${tx}`);
+    verlauf.push((o.times?e.t+'  ':'')+tx);
+    if(e.ask)ask.push(`${e.t}: ${tx}`);
     const d=e.d||{};
-    if(e.ev==='vgl'&&d.wid)dl.push(`Widerruf Vergleich bis ${dfmt(d.wid)}`);
-    if(e.ev==='nachl'&&d.bis)dl.push(`Schriftsatzfrist (${P(d.wer||'BK',c).bn}) bis ${dfmt(d.bis)}`);
-    if(e.ev==='fristv'&&d.bis)dl.push(`Entscheidungsfrist verlängert bis ${dfmt(d.bis)}`);
+    if(e.kind==='say'){
+      if(e.act==='hinw'||e.act==='rauff'||e.act==='besch')T.hinw.push(tx);
+      else if(e.act==='antr')T.antr.push(tx);
+      else if(e.act==='bestr')T.streit.push(tx);
+      else if(e.act==='unstr'||e.act==='einr')T.unstr.push(tx);
+      else if(e.act==='vgl'||e.act==='zust'||e.act==='abl')T.vgl.push(tx);
+      else if(e.role&&(e.role[0]==='Z'||e.role==='SV'))T.beweis.push(tx);
+      else if(e.imp)T.wichtig.push(tx);
+    }else{
+      const g=EVG[e.ev];
+      if(e.ev==='antr'||e.ev==='antrV')T.antr.push(tx);
+      else if(['anhoer','belehr','entl','bb','akte'].includes(e.ev))T.beweis.push(tx);
+      else if(['vgl','keine','guete'].includes(e.ev))T.vgl.push(tx);
+      else if(['vu','rueckn','anerk','erled','erledV','ruecknV'].includes(e.ev))T.ergebnis.push(tx);
+      else if(['verk','entsch','fristv','nachl','sw'].includes(e.ev))T.weiter.push(tx);
+      void g;
+    }
+    if(e.ev==='vgl'&&d.wid)dl.push(`Widerruf des Vergleichs bis ${dfmt(d.wid)}`);
+    if(e.ev==='nachl'&&d.bis)dl.push(`Stellungnahme ${P(d.wer||'BK',c).gen} bis ${dfmt(d.bis)}`);
+    if(e.ev==='fristv'&&d.bis)dl.push(`Entscheidungsfrist der Vergabekammer bis ${dfmt(d.bis)}`);
     if(e.ev==='entsch'&&d.bis)dl.push(`Entscheidung der Vergabekammer erwartet bis ${dfmt(d.bis)}`);
-    if(e.ev==='verk'&&d.dat)dl.push(`Verkündungstermin ${dfmt(d.dat)}${d.uhr?' '+d.uhr+' Uhr':''}`);
+    if(e.ev==='verk'&&d.dat)dl.push(`Verkündungstermin am ${dfmt(d.dat)}${d.uhr?', '+d.uhr+' Uhr':''}${d.saal?', Saal '+d.saal:''}`);
   });
-  const tail=[];
-  if(dl.length)tail.push('','Fristen und Termine:',...dl.map(x=>'– '+x));
-  if(ask.length)tail.push('','Nachfragen / prüfen:',...ask.map(x=>'– '+x));
-  if(o.notes&&notes.length)tail.push('','Eigene Notizen (nicht Teil der Mitschrift):',...notes.map(x=>'– '+x));
-  return out.join('\n')+(tail.length?'\n\n———'+tail.join('\n'):'');
+  const sec=(t,l)=>{if(l.length)out.push(t,...l.map(x=>'– '+x),'')};
+  let n=0;const H=t=>`${['I','II','III','IV','V','VI'][n++]}. ${t}`;
+  if(sum){
+    out.push(H('Zusammenfassung'),'');
+    const blick=[];
+    const has=k=>E.find(e=>e.ev===k);
+    const zs=[...new Set(E.filter(e=>(e.role&&e.role[0]==='Z')||e.ev==='belehr').map(e=>P(e.role&&e.role[0]==='Z'?e.role:((e.d||{}).z||'Z1'),c).nom))];
+    if(zs.length)blick.push('Vernommen: '+zs.join(', '));
+    const nStreit=T.streit.length,nHinw=T.hinw.length;
+    if(nHinw)blick.push(`${nHinw} Hinweis${nHinw>1?'e':''} ${V?'der Vergabekammer':'des Gerichts'}`);
+    if(nStreit)blick.push(`${nStreit} ausdrücklich bestrittene${nStreit>1?' Punkte':'r Punkt'}`);
+    let erg='';const vg=has('vgl');
+    if(vg)erg='Vergleich geschlossen'+(vg.d&&vg.d.wid?`, widerruflich bis ${dfmt(vg.d.wid)}`:'');
+    else if(has('vu'))erg='Antrag auf Erlass eines Versäumnisurteils';
+    else if(has('rueckn')||has('ruecknV'))erg=V?'Nachprüfungsantrag zurückgenommen':'Klage zurückgenommen';
+    else if(has('anerk'))erg='Anerkenntnis';
+    else if(has('erled')||has('erledV'))erg='Erledigung erklärt';
+    else{const k=has('verk'),en=has('entsch');if(k&&k.d&&k.d.dat)erg=`Verkündungstermin am ${dfmt(k.d.dat)}`;else if(en)erg='Entscheidung ergeht schriftlich';else if(has('bb'))erg='Beweisbeschluss';}
+    if(has('keine')&&!vg)erg=(erg?erg+'; ':'')+'keine Einigung';
+    if(erg)blick.push('Ergebnis: '+erg);
+    if(ask.length)blick.push(`${ask.length} Punkt${ask.length>1?'e':''} zum Nachfragen`);
+    if(blick.length)out.push('Auf einen Blick',...blick.map(x=>'– '+x),'');
+    const anw=E.find(e=>e.ev==='anw');if(anw)out.push(textOf(anw,c),'');
+    sec(V?'Hinweise der Vergabekammer':'Hinweise des Gerichts',T.hinw);
+    sec('Anträge',T.antr);
+    sec('Streitig',T.streit);
+    sec('Unstreitig / eingeräumt',T.unstr);
+    sec(V?'Akteneinsicht, Beweis und Anhörung':'Beweisaufnahme und Anhörung',T.beweis);
+    sec('Besonders festgehalten',T.wichtig);
+    sec(V?'Gespräche über eine Einigung':'Vergleichsgespräche',T.vgl);
+    sec('Ergebnis',T.ergebnis);
+    sec('Weiteres Verfahren',T.weiter);
+    sec('Fristen und Termine',dl);
+    sec('Offene Punkte / nachfragen',ask);
+    const done=T.ergebnis.length||T.weiter.length||E.some(e=>e.ev==='vgl');
+    if(!done)out.push('Ergebnis: [?] – in der Mitschrift ist noch kein Ergebnis und kein weiteres Verfahren festgehalten.','');
+  }
+  out.push(H('Verlauf der Sitzung'),'',...verlauf);
+  if(!sum&&(dl.length||ask.length)){out.push('');sec('Fristen und Termine',dl);sec('Offene Punkte / nachfragen',ask)}
+  if(o.notes&&notes.length){out.push('',H('Eigene Notizen (nicht Teil der Mitschrift)'),'',...notes.map(x=>'– '+x))}
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
-const protOpts=()=>({times:db.set.times,notes:db.set.notes});
-function renderProt(){$('#optTimes').checked=db.set.times;$('#optNotes').checked=db.set.notes;$('#protOut').textContent=protocol(C(),protOpts())}
+const protOpts=()=>({times:db.set.times,notes:db.set.notes,summary:db.set.summary});
+function renderProt(){$('#optSum').checked=db.set.summary;$('#optTimes').checked=db.set.times;$('#optNotes').checked=db.set.notes;$('#protOut').textContent=protocol(C(),protOpts())}
 
 /* ---------- KI-Paket ---------- */
 const GOALS={
@@ -898,7 +971,7 @@ function setF(c,k,v){if(k.startsWith('g.')){c.g=c.g||{};if(v)c.g[k.slice(2)]=v;e
 
 /* ---------- Toast, Kopieren, Teilen ---------- */
 let tt;
-function toast(msg,undo){const b=$('#toastBox');b.innerHTML=`<div class="toast"><span>${esc(msg)}</span>${undo?'<button id="undo">Rückgängig</button>':''}</div>`;clearTimeout(tt);tt=setTimeout(()=>b.innerHTML='',undo?4500:2200);if(undo)$('#undo').onclick=()=>{undo();b.innerHTML=''}}
+function toast(msg,undo,label,ms){const b=$('#toastBox');b.innerHTML=`<div class="toast"><span>${esc(msg)}</span>${undo?`<button id="undo">${esc(label||'Rückgängig')}</button>`:''}</div>`;clearTimeout(tt);tt=setTimeout(()=>b.innerHTML='',ms||(undo?4500:2200));if(undo)$('#undo').onclick=()=>{undo();b.innerHTML=''}}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Kopiert')}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Kopiert')}catch(_){toast('Kopieren nicht möglich')}ta.remove()}}
 function download(name,type,data){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Speichern nicht möglich – bitte kopieren')}}
 async function shareOrSave(name,type,data){try{const f=new File([data],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}download(name,type,data)}
@@ -955,9 +1028,10 @@ inp.addEventListener('keydown',e=>{
 });
 $('#optTimes').onchange=e=>{db.set.times=e.target.checked;save();renderProt()};
 $('#optNotes').onchange=e=>{db.set.notes=e.target.checked;save();renderProt()};
+$('#optSum').onchange=e=>{db.set.summary=e.target.checked;save();renderProt()};
 $('#cpProt').onclick=()=>copy(protocol(C(),protOpts()));
 $('#shTxt').onclick=()=>shareOrSave(fname(C(),'txt'),'text/plain;charset=utf-8',protocol(C(),protOpts()));
-$('#shDoc').onclick=()=>{const t=protocol(C(),protOpts());shareOrSave(fname(C(),'doc'),'application/msword',`<html><head><meta charset="utf-8"></head><body style="font-family:'Times New Roman';font-size:12pt">${t.split('\n').map(l=>`<p style="margin:0 0 6pt">${esc(l)||'&nbsp;'}</p>`).join('')}</body></html>`)};
+$('#shDoc').onclick=()=>{const t=protocol(C(),protOpts());shareOrSave(fname(C(),'doc'),'application/msword',`<html><head><meta charset="utf-8"></head><body style="font-family:'Times New Roman';font-size:12pt">${t.split('\n').map(l=>/^(I|II|III|IV|V|VI)\. /.test(l)?`<h2 style="font-size:13pt;margin:12pt 0 6pt">${esc(l)}</h2>`:/^[A-ZÄÖÜ][^–.:]{2,60}$/.test(l)&&!/^(In dem|gegen|Az)/.test(l)?`<p style="margin:8pt 0 3pt"><b>${esc(l)}</b></p>`:`<p style="margin:0 0 6pt">${esc(l)||'&nbsp;'}</p>`).join('')}</body></html>`)};
 $('#pseudo').onchange=renderKi;
 $('#cpKi').onclick=()=>copy(kiText(C(),st.goal,$('#pseudo').checked));
 $('#reins').onclick=()=>{let t=$('#kiBack').value;const seen=new Set();for(const [v,ph] of pseudoMap(C())){if(seen.has(ph))continue;seen.add(ph);t=t.split(ph).join(v)}$('#kiBack').value=t;copy(t)};
@@ -986,6 +1060,7 @@ const net=()=>{const on=navigator.onLine;$('#net').classList.toggle('off',!on);$
 addEventListener('online',net);addEventListener('offline',net);net();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 setInterval(renderBar,30000);
+addEventListener('app-update',()=>toast('Neue Version bereit',()=>location.reload(),'Jetzt laden',15000));
 go('cap');
 
 }
