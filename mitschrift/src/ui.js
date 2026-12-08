@@ -137,9 +137,10 @@ function parseInput(){
   if(act==='erkl'){const k=[[/^(bestreitet|bestreite|bestritten|bestr\.?)\s+/i,'bestr'],[/^(beantragt|beantrage|antrag|antr\.?)\s+/i,'antr'],[/^(räumt ein|eingeräumt|einr\.?)[:\s]\s*/i,'einr'],[/^(hinweis|hinw\.?)\s+/i,'hinw'],[/^(notiz|nb)[:\s]\s*/i,'notiz']].find(([re,k])=>re.test(x)&&(ACTS[k].only?ACTS[k].only===role:(k==='notiz'||role!=='G')));if(k){act=k[1];x=x.replace(k[0],'')}}
   if(c.vern&&act==='erkl'&&role!==c.vern.z&&!/^["„]/.test(x)&&x.trim())act='frage';
   if(/^["„]/.test(x))act='woertl';else if(/\?\s*$/.test(x)&&act==='erkl')act='frage';
-  if(/^!/.test(x)){imp=true;x=x.slice(1)}
+  let ask=false;
+  for(let k=0;k<2;k++){if(/^!\s*/.test(x)){imp=true;x=x.replace(/^!\s*/,'')}if(/^\?\s*/.test(x)){ask=true;x=x.replace(/^\?\s*/,'')}}
   if(ACTS[act].only&&ACTS[act].only!==role)act='erkl';
-  return{role,act,note:x,imp};
+  return{role,act,note:x,imp,ask};
 }
 const HINT='Hier erscheint der fertige Satz.';
 function preview(){
@@ -149,6 +150,7 @@ function preview(){
   const typing=!!$('#inp').value.trim(),nx=$('#next'),tip=$('#tip');
   const qs=c.qs||[],cq=qs.find(x=>x.id===st.q);if(st.q&&!cq)st.q=null;
   let pre='';
+  if(paused(c))pre+=`<button class="nx pause" data-pause="1">Für die Pause${pauseItems(c).n?' · '+pauseItems(c).n:''}</button>`;
   if(c.vern)pre+=`<button class="nx vern" data-vend="1" title="Befragung beenden">Befragung: ${esc(roleLabel(c.vern.z,c))} <b>✕</b></button>`;
   if(cq)pre+=`<button class="nx qon" data-qs="1">Thema: ${esc(cq.t)}</button><button class="nx x" data-qoff="1" aria-label="Thema lösen">✕</button>`;
   else if(qs.length)pre+=`<button class="nx qbtn" data-qs="1">Themen ${qs.filter(x=>x.done).length}/${qs.length}</button>`;
@@ -193,7 +195,7 @@ function autoNext(e,c){
 function addEntry(){
   const c=C(),q=parseInput();
   if(!q.note.trim()&&!['zust','abl'].includes(q.act))return;
-  const e={id:uid(),t:now(),ts:Date.now(),kind:'say',role:q.role,act:q.act,note:q.note.trim(),imp:q.imp||st.imp,ask:st.ask};
+  const e={id:uid(),t:now(),ts:Date.now(),kind:'say',role:q.role,act:q.act,note:q.note.trim(),imp:q.imp||st.imp,ask:q.ask||st.ask};
   tagQ(c,e);
   if(isW(e.role)&&!(c.team||[]).includes(e.role.slice(2)))c.team=[...(c.team||[]),e.role.slice(2)];
   c.entries.push(e);c.beispiel=false;
@@ -206,6 +208,7 @@ function addEv(k,d){
   if(k==='belehr'){c.vern={z:(d&&d.z)||'Z1',asker:'G'};st.role='G'}
   if(k==='entl'||k==='ende')delete c.vern;
   save();renderCap();scrollEnd();
+  if(k==='unterbr'&&pauseItems(c).n)setTimeout(sheetPause,350);
   toast(EV[k].l+' eingetragen',()=>{const i=c.entries.indexOf(e);if(i>=0)c.entries.splice(i,1);save();renderCap()});
 }
 function renderCap(){renderBar();renderTimeline();renderComposer()}
@@ -274,7 +277,7 @@ function sheetCases(){
 const SIDE={zivil:['Kläger(in)','Beklagte(r)'],arbeit:['Kläger(in)','Beklagte(r)'],vergabe:['Antragstellerin','Antragsgegnerin / Auftraggeber']};
 function sheetNewCase(){
   const cur=C(),courts=[...new Set(db.cases.map(c=>c.gericht).filter(Boolean))];
-  const h=sh('Neue Verhandlung','Nur das Nötigste – alles andere später unter „Akte“ oder gar nicht.','cases')+`
+  const h=sh('Neue Verhandlung','Nur das Nötigste – alles andere später unter „Vorbereiten“ oder gar nicht.','cases')+`
   <div class="seg" id="ncG" style="margin-bottom:12px">${[['zivil','Zivilrecht'],['vergabe','Vergaberecht'],['arbeit','Arbeitsrecht']].map(([k,l])=>`<button data-g="${k}" aria-pressed="${(cur.gebiet||'zivil')===k}">${l}</button>`).join('')}</div>
   <div class="fgrid">
     <label class="field">Folgetermin von (übernimmt alle Angaben)<select id="ncFrom"><option value="">– neu –</option>${db.cases.filter(c=>!c.beispiel).map(c=>`<option value="${c.id}">${esc((c.az||'ohne Az.')+' · '+(c.gericht||''))}</option>`).join('')}</select></label>
@@ -350,6 +353,28 @@ function tipFor(c){const E=c.entries,V=isV(c),off=c.tipOff||{},L=[];
   add('qopen'+open.length,open.length&&(has('antr')||has('antrV')||has('ende')||E.length>=12),`Noch nicht angesprochen: ${open.slice(0,2).map(q=>q.t).join(', ')}${open.length>2?' …':''}`,'qs','Themen');
   return L[0]||null}
 
+/* ---------- Für die Pause: Nachfragen, Wichtiges, offene Themen, Fristen ---------- */
+function paused(c){const E=c.entries;let u=-1,f=-1;E.forEach((e,i)=>{if(e.ev==='unterbr')u=i;if(e.ev==='forts'||e.ev==='ende')f=i});return u>f}
+function pauseItems(c){const E=c.entries,ask=[],imp=[];
+  E.forEach((e,i)=>{if(e.kind!=='say')return;if(e.ask)ask.push([e,textOf(e,c,i)]);else if(e.imp)imp.push([e,textOf(e,c,i)])});
+  const open=(c.qs||[]).filter(q=>!q.done).map(q=>q.t);
+  const dl=E.filter(e=>e.kind==='ev'&&['nachl','vgl','fristv','entsch','verk'].includes(e.ev)).map(e=>textOf(e,c,E.indexOf(e)));
+  return{ask,imp,open,dl,n:ask.length+open.length}}
+function pauseText(c){const P0=pauseItems(c),L=[`Pause – ${c.az||''} ${c.gericht||''}`.trim(),''];
+  const sec=(t,l)=>{if(l.length)L.push(t,...l.map(x=>'– '+x),'')};
+  sec('Nachfragen',P0.ask.map(x=>x[1]));sec('Wichtig',P0.imp.map(x=>x[1]));sec('Noch nicht angesprochen',P0.open);sec('Fristen und Termine',P0.dl);
+  return L.join('\n').trim()}
+function sheetPause(){const c=C(),P0=pauseItems(c);
+  const li=(l,done)=>`<ul class="plist">${l.map(([e,t])=>`<li><span>${esc(t)}</span>${done?`<button class="tx" data-pdone="${e.id}" aria-label="Erledigt" title="Erledigt">✓</button>`:''}</li>`).join('')}</ul>`;
+  let h=sh('Für die Pause','Was du klären, abstimmen oder nachfragen wolltest.');
+  if(P0.ask.length)h+=`<h3>Nachfragen (${P0.ask.length})</h3>${li(P0.ask,true)}`;
+  if(P0.open.length)h+=`<h3>Noch nicht angesprochen</h3><ul class="plist">${P0.open.map(t=>`<li><span>${esc(t)}</span></li>`).join('')}</ul>`;
+  if(P0.imp.length)h+=`<h3>Als wichtig markiert</h3>${li(P0.imp,false)}`;
+  if(P0.dl.length)h+=`<h3>Fristen und Termine bisher</h3><ul class="plist">${P0.dl.map(t=>`<li><span>${esc(t)}</span></li>`).join('')}</ul>`;
+  if(!P0.ask.length&&!P0.open.length&&!P0.imp.length&&!P0.dl.length)h+=`<p class="muted">Nichts offen. Mit <b>?</b> markierte Einträge und offene Themen erscheinen hier.</p>`;
+  h+=`<div class="btns" style="margin-top:14px"><button class="btn" data-pcopy="1">Liste kopieren</button>${paused(c)?'<button class="btn pri" data-pforts="1">Sitzung wird fortgesetzt</button>':''}</div>`;
+  openSheet(h)}
+
 /* ---------- Protokoll ---------- */
 /* Dokument: Kopf, Zusammenfassung nach Themen, Verlauf, Fristen, offene Punkte */
 function protocol(c,o={}){
@@ -404,6 +429,8 @@ function protocol(c,o={}){
     const blick=[];
     const has=k=>E.find(e=>e.ev===k);
     const zs=[...new Set(E.filter(e=>(e.role&&e.role[0]==='Z')||e.ev==='belehr').map(e=>P(e.role&&e.role[0]==='Z'?e.role:((e.d||{}).z||'Z1'),c).nom))];
+    const tOn=teamOn(c);if(tOn.length)blick.push('Für uns: '+tOn.map(k=>tName(teamOf('W:'+k))).join(', '));
+    const qsDone=(c.qs||[]).filter(q=>E.some(e=>e.q===q.id));if(qsDone.length)blick.push('Erörtert: '+qsDone.map(q=>q.t).join('; '));
     if(zs.length)blick.push('Vernommen: '+zs.join(', '));
     const nStreit=T.streit.length,nHinw=T.hinw.length;
     if(nHinw)blick.push(`${nHinw} Hinweis${nHinw>1?'e':''} ${V?'der Vergabekammer':'des Gerichts'}`);
@@ -414,6 +441,7 @@ function protocol(c,o={}){
     else if(has('rueckn')||has('ruecknV'))erg=V?'Nachprüfungsantrag zurückgenommen':'Klage zurückgenommen';
     else if(has('anerk'))erg='Anerkenntnis';
     else if(has('erled')||has('erledV'))erg='Erledigung erklärt';
+    else if(has('fristv')&&(has('fristv').d||{}).bis)erg=`Entscheidungsfrist verlängert bis ${dfmt(has('fristv').d.bis)}`;
     else{const k=has('verk'),en=has('entsch');if(k&&k.d&&k.d.dat)erg=`Verkündungstermin am ${dfmt(k.d.dat)}`;else if(en)erg='Entscheidung ergeht schriftlich';else if(has('bb'))erg='Beweisbeschluss';}
     if(has('keine')&&!vg)erg=(erg?erg+'; ':'')+'keine Einigung';
     if(erg)blick.push('Ergebnis: '+erg);
@@ -547,6 +575,10 @@ document.addEventListener('click',ev=>{
   if(d.post){st.post=d.post;go('post');return}
   if(d.more){sheetWho();return}
   if(d.qs){sheetQs();return}
+  if(d.pause){sheetPause();return}
+  if(d.pdone){const e=c.entries.find(x=>x.id===d.pdone);if(e){e.ask=false;e.askDone=true;save();sheetPause();renderCap()}return}
+  if(d.pforts){closeSheet();addEv('forts',{});return}
+  if(d.pcopy){copy(pauseText(c));return}
   if(d.tadd){c.team=[...(c.team||[]),d.tadd];db.set.lastTeam=c.team.slice();st.role='W:'+d.tadd;st.auto=false;save();closeSheet();renderCap();$('#inp').focus();return}
   if(d.tt){const k=d.tt,on=c.team||[];c.team=on.includes(k)?on.filter(x=>x!==k):[...on,k];db.set.lastTeam=c.team.slice();save();renderAkte();return}
   if(d.tdel!=null){TEAM.splice(+d.tdel,1);save();renderAkte();return}
@@ -605,7 +637,10 @@ akte.addEventListener('input',e=>{const t=e.target,c=C();
   if(t.dataset.tk!=null){const tt=TEAM[+t.dataset.tk],f=t.dataset.tf;if(f==='k'){const old=tt.k;tt.k=t.value.trim();for(const cc of db.cases)if(cc.team)cc.team=cc.team.map(x=>x===old?tt.k:x)}else tt[f]=t.value;save();return}
   if(t.dataset.set){db.set[t.dataset.set]=t.checked;save()}});
 akte.addEventListener('keydown',e=>{if(e.target.id==='qNew'&&e.key==='Enter'){e.preventDefault();if(e.target.value.trim()){addQ(C(),e.target.value);save();renderAkte();$('#qNew').focus()}}});
-akte.addEventListener('change',e=>{const k=e.target.dataset.k||'';if(k.startsWith('g.')||k==='gform'||e.target.dataset.zk==='g'||k.endsWith('Name'))renderAkte()});
+let aktePending=false;
+const akteSafe=()=>{setTimeout(()=>{const a=document.activeElement;if(a&&akte.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){aktePending=true;return}aktePending=false;renderAkte()},0)};
+akte.addEventListener('change',e=>{const k=e.target.dataset.k||'';if(k.startsWith('g.')||k==='gform'||e.target.dataset.zk==='g'||e.target.dataset.tf==='g')renderAkte();else if(k.endsWith('Name')||e.target.dataset.tk!=null)akteSafe()});
+akte.addEventListener('focusout',e=>{if(aktePending&&!(e.relatedTarget&&akte.contains(e.relatedTarget)))akteSafe()});
 akte.addEventListener('click',e=>{const id=e.target.closest('button')&&e.target.closest('button').id;
   if(id==='bkExp')shareOrSave(`Mitschrift-Sicherung-${today()}.json`,'application/json',JSON.stringify({app:'vmitschrift',v:1,cases:db.cases.filter(c=>!c.beispiel)},null,1));
   if(id==='bkImp')$('#importFile').click();

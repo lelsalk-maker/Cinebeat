@@ -266,6 +266,11 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
 .trow{display:flex;gap:6px;align-items:center}
 .trow .inp{min-width:0;flex:1}
 .trow select{flex:0 0 auto;max-width:42%}
+
+.nx.pause{background:color-mix(in srgb,var(--ask) 22%,var(--surface));color:var(--ink)}
+.plist{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:6px}
+.plist li{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:8px 6px 8px 12px;font-size:14.5px;line-height:1.4}
+.plist li span{flex:1;min-width:0}
 </style>
 <header class="bar">
   <div class="bar-in gut">
@@ -452,7 +457,7 @@ const K={
 };
 const builtin=c=>[...(K[c.gebiet]||K.zivil),...K_COMMON];
 const FIN=new Set('ist sind war waren hat haben hatte hatten habe wird werden wurde wurden kann können konnte konnten muss müssen musste mussten soll sollen sollte sollten will wollen wollte darf dürfen durfte dürfte könnte müsste möchte möchten sei seien gibt gab liegt lag liegen lagen geht ging kam kommt weiß wusste hätte wäre steht stand stehen fehlt fehlen fehlte gilt galt reicht reichte läuft lief trifft traf stimmt passt bestand besteht erfolgte erhielt erhielten zahlte zahlten lieferte rügte rügten sagte sagten bestätigte schickte sandte nahm bekam fand ließ wollten konnten mussten durften sollten gehört gehörte verlangt verlangte fordert forderte'.split(' '));
-const KONJ={lagen:['hätten','gelegen'],lag:['habe','gelegen'],gab:['habe','gegeben'],kam:['sei','gekommen'],kamen:['seien','gekommen'],wusste:['habe','gewusst'],ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
+const KONJ={fehlt:'fehle',liegt:'liege',gibt:'gebe',geht:'gehe',kommt:'komme',besteht:'bestehe',steht:'stehe',gilt:'gelte',reicht:'reiche',passt:'passe',zahlt:'zahle',trifft:'treffe',bleibt:'bleibe',folgt:'folge',ergibt:'ergebe',hält:'halte',sieht:'sehe',macht:'mache',braucht:'brauche',enthält:'enthalte',liegen:'lägen',fehlte:['habe','gefehlt'],lag:['habe','gelegen'],lagen:['hätten','gelegen'],lag:['habe','gelegen'],gab:['habe','gegeben'],kam:['sei','gekommen'],kamen:['seien','gekommen'],wusste:['habe','gewusst'],ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
 const DAT_P=new Set('mit von bei nach zu aus seit gegenüber gemäß laut entgegen'.split(' ')),ACC_P=new Set('für gegen durch ohne um wider'.split(' '));
 const ARTS={des:'bg',dem:'bd',den:'bd',der:'w',die:'bn'};
 function userK(c){return(c.kuerzel||'').split('\n').map(l=>l.split('=')).filter(a=>a.length>1&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join('=').trim()])}
@@ -460,10 +465,12 @@ function expand(x,c,role){
   const list=[...userK(c),...builtin(c)].sort((a,b)=>b[0].length-a[0].length);
   const party=partyOf[role]||c.wir||'';
   if(party)x=x.replace(/(^|\s)(mein(e)?\s+)?(Mandant(in)?|Mdt\.?|Mdtin\.?)(?=$|[\s,.;:!?])/g,(m,a)=>a+'{'+party+'}');
+  x=x.replace(/(^|\s)(ASt|AG|Ag|BGl|K|B)\s?(\d+)\b/g,'$1$2\u200b$3');
   for(const [k,v] of list){
     const re=new RegExp('(^|[\\s(„"])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s,.;:!?)“"])','g');
     x=x.replace(re,(m,a)=>a+v);
   }
+  x=x.replace(/\u200b/g,' ');
   x=x.replace(/^(Kammer|Vergabekammer|VK)\b/,m=>'die '+(m==='VK'?'Vergabekammer':m)).replace(/^Gericht\b/,'das Gericht');
   return x.replace(/((?:^|[^\wäöüÄÖÜß])([\wäöüÄÖÜß]+)\s+)?\{(KL|BK|KV|BV|BGV|BG|G|SV)\}/gi,(m,pre,w,r,off)=>{const p=P(r.toUpperCase(),c),lo=(w||'').toLowerCase();pre=pre||'';
     if(ARTS[lo]){const f=ARTS[lo]==='w'?(p.w?p.bd:p.bn):p[ARTS[lo]]||p.bn;return pre+f}
@@ -505,21 +512,75 @@ const ACTS={
   woertl:{l:'wörtlich',n:'Wörtlich'},vgl:{l:'Vergleichsvorschlag',n:'Vergleichsvorschlag'},zust:{l:'stimmt zu',n:'Zustimmung'},abl:{l:'lehnt ab',n:'Ablehnung'},unstr:{l:'unstreitig',n:'Unstreitig'},
   rauff:{l:'Rechtsauffassung',n:'Rechtsauffassung',only:'G'},besch:{l:'Beschluss',n:'Beschluss',only:'G'},notiz:{l:'Notiz für mich',n:'Notiz'}
 };
+
+/* ---------- Stichpunkte → vollständige Sätze (nur Grammatik, kein neuer Inhalt) ---------- */
+const NG={Preisprüfung:'f',Prüfung:'f',Schwärzung:'f',Einsicht:'f',Beanstandung:'f',Bedenken:'p',Entscheidung:'f',Rüge:'f',Rügen:'p',Angebot:'n',Angebote:'p',Zugang:'m',Vorabinformation:'f',Referenzen:'p',Referenz:'f',Zuschlag:'m',Wertung:'f',Eignung:'f',Nachweis:'m',Nachweise:'p',Frist:'f',Antrag:'m',Schriftsatz:'m',Vergabevermerk:'m',Akteneinsicht:'f',Mail:'f','E-Mail':'f',Rechnung:'f',Mängel:'p',Mangel:'m',Abnahme:'f',Vertrag:'m',Leistung:'f',Leistungen:'p',Zahlung:'f',Kündigung:'f',Ausschluss:'m',Aufklärung:'f',Preis:'m',Preise:'p',Kalkulation:'f',Unterlagen:'p',Nachforderung:'f',Auftrag:'m',Leistungsverzeichnis:'n',Gutachten:'n',Risse:'p',Riss:'m',Fotos:'p',Foto:'n',Klage:'f',Forderung:'f',Werklohnforderung:'f',Bekanntmachung:'f',Bewertung:'f',Präsentation:'f',Konzept:'n',Konzepte:'p',Zuschlagskriterien:'p',Eignungskriterien:'p',Vergabeunterlagen:'p',Vergabeakte:'f',Dokumentation:'f',Schwärzungen:'p',Rügefrist:'f',Rechtzeitigkeit:'f',Eigenerklärungen:'p',Eigenerklärung:'f',Unterschrift:'f',Wertungsmatrix:'f',Punktzahl:'f',Gewichtung:'f',Kriterien:'p',Kriterium:'n',Begründung:'f',Nachprüfungsantrag:'m',Beschwerde:'f',Vergleich:'m',Vorschlag:'m',Bauzeit:'f',Mehrkosten:'p',Kosten:'p',Schaden:'m',Betrag:'m',Summe:'f',Zinsen:'p',Werklohn:'m',Vortrag:'m',Beweisaufnahme:'f',Aussage:'f',Anlage:'f',Anlagen:'p',Markterkundung:'f',Kostenschätzung:'f',Losaufteilung:'f',Zuschlagsentscheidung:'f',Aufhebung:'f',Vergabeverfahren:'n',Zertifikat:'n',Zertifikate:'p',Bescheinigung:'f',Erklärungen:'p',Angaben:'p',Fristverlängerung:'f',Mitteilung:'f',Information:'f',Absage:'f',Bieterfrage:'f',Bieterfragen:'p',Bewertungsmatrix:'f',Teilnahmeantrag:'m',Nebenangebot:'n',Nachunternehmer:'m',Umsätze:'p',Umsatz:'m',Personal:'n',Ausschreibung:'f',Vorgabe:'f',Vorgaben:'p',Anforderung:'f',Anforderungen:'p',Mindestanforderungen:'p',Aufmaß:'n',Schlussrechnung:'f',Abschlagsrechnung:'f',Nachtrag:'m',Nachträge:'p',Bedenkenanzeige:'f',Behinderungsanzeige:'f',Mängelrüge:'f',Frist:'f',Kündigungserklärung:'f',Abmahnung:'f',Zeugnis:'n',Vergütung:'f'};
+const ART={nom:{m:'der',f:'die',n:'das',p:'die'},acc:{m:'den',f:'die',n:'das',p:'die'},gen:{f:'der',p:'der'}};
+const DETS=/^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|keinen|keinem|keiner|keines|sein|seine|seinen|ihr|ihre|ihren|unser|unsere|dieser|diese|dieses|diesen|alle|beide|mehrere|einige|sämtliche|jede|jeder|jedes|welche)$/i;
+const NOTNOUN=/^(schon|bereits|erst|nur|auch|nicht|wohl|eventuell|möglicherweise|jedenfalls|ggf\.?|gegebenenfalls|laut|nach|vor|bei|mit|per|am|im|in|an|auf|aus|für|von|vom|zum|zur|seit|bis|durch|ohne|wegen|trotz|zudem|außerdem|insoweit|daher|damit|dann|so|hier|dort|heute|gestern|damals|insgesamt|allerdings|jedoch|aber|und|oder|sowie|eher|ebenfalls|weiterhin|nein|ja|ok|okay|unklar)$/i;
+const PRED=new RegExp('^('+['unstreitig','streitig','strittig','unbestritten','bestritten','verspätet','verfristet','rechtzeitig','fristgerecht','unvollständig','vollständig','ausreichend','unzureichend','zulässig','unzulässig','begründet','unbegründet','nachweisbar','belegbar','fehlerhaft','präkludiert','unklar','klar','offen','erforderlich','notwendig','zutreffend','unzutreffend','plausibel','unplausibel','nachvollziehbar','auskömmlich','unauskömmlich','sichtbar','erkennbar','erledigt','bekannt','unbekannt','falsch','richtig','korrekt','möglich','unmöglich','wirtschaftlich','unwirtschaftlich','angemessen','unangemessen','ungewöhnlich niedrig','zu niedrig','zu hoch','vergaberechtswidrig','rechtswidrig','rechtmäßig','wirksam','unwirksam','mangelhaft','mangelfrei','fällig','verjährt','gerechtfertigt','ungerechtfertigt','berechtigt','unberechtigt','geeignet','ungeeignet','ordnungsgemäß','vertretbar','unvertretbar','eindeutig','widersprüchlich','intransparent','transparent','dokumentiert','undokumentiert','gegeben','zuständig','unzuständig','vorhanden','erfüllt','unerfüllt','maßgeblich','unerheblich','erheblich','entscheidend','irrelevant','relevant','unstimmig','schlüssig','unschlüssig','substantiiert','unsubstantiiert','nötig','sinnvoll','denkbar','fraglich','zweifelhaft','problematisch','unproblematisch','zugegangen','ausgeschlossen'].join('|')+')$','i');
+const PART=/^((ab|an|auf|aus|bei|ein|mit|nach|vor|zu|zurück|fest|dar|vorbei|weg|hin|her|nach|um|zusammen|weiter)?ge[a-zäöüß]{2,}(t|en)|(be|er|ver|ent|zer|über|unter|miss|hinter|ab|an|auf|aus|bei|ein|mit|nach|vor|zu)?[a-zäöüß]{2,}iert|(be|er|ver|ent|zer|über|unter|miss|hinter)[a-zäöüß]{2,}(t|en))$/;
+const SEINP=/(gekommen|gegangen|getreten|gefallen|geblieben|gewesen|gewachsen|gelaufen|gefahren|geworden|geschehen|passiert|erschienen|entstanden|eingetreten|aufgetreten|eingegangen|ausgefallen|verstrichen|abgelaufen|zugegangen|angekommen|verstorben|gestiegen|gesunken|misslungen|gelungen|erfolgt|zurückgetreten|ausgeschieden|eingelangt|verblieben)$/;
+const bare=w=>String(w||'').replace(/[,.;:!?]+$/,'');
+const nounG=w=>NG[bare(w)];
+/* Artikel ergänzen: am Satzanfang (auch nach „nur“) und zwischen zwei Sachbegriffen („Nachweis Referenzen“ → „Nachweis der Referenzen“) */
+function artify(t,cas){t=t.slice();
+  let i=0;if(t.length>1&&/^(nur|auch|lediglich|allein|insbesondere)$/i.test(t[0]))i=1;
+  const g=nounG(t[i]);if(g&&/^[A-ZÄÖÜ]/.test(t[i])&&!(i>0&&DETS.test(t[i-1])))t.splice(i,0,ART[cas][g]);
+  for(let j=1;j<t.length;j++){const a=nounG(t[j-1]),b=nounG(t[j]);if(a&&!/[,.;:]$/.test(t[j-1])&&b&&ART.gen[b]&&!DETS.test(t[j-1])){t.splice(j,0,ART.gen[b]);j++}}
+  return t}
+function isPlNP(np){const h=np.find(w=>/^[A-ZÄÖÜ]/.test(w)&&!DETS.test(w));const n=parseFloat((np[0]||'').replace(',','.'));
+  if(n>1)return true;if(!h)return false;const g=nounG(h);if(g)return g==='p';return/[aeiou]s$/.test(bare(h))}
+function npLen(t){let i=0;if(!t.length||NOTNOUN.test(bare(t[0])))return 0;
+  if(DETS.test(t[0])||/^\d/.test(t[0]))i=1;
+  while(i<t.length&&/^[a-zäöüß]/.test(t[i])&&!NOTNOUN.test(bare(t[i]))&&!PRED.test(bare(t[i]))&&i<4&&i>0)i++;
+  if(!t[i]||!/^[A-ZÄÖÜ§]/.test(t[i])||/[,;:]$/.test(t[i-1]||''))return 0;i++;
+  while(t[i]&&/^(Frau|Herr|Herrn|Dr\.)$/.test(t[i-1])&&/^[A-ZÄÖÜ]/.test(t[i]))i++;
+  while(t[i]&&/^(der|des)$/.test(t[i])&&t[i+1]&&/^[A-ZÄÖÜ]/.test(t[i+1])){i+=2}
+  return i}
+function frag(cl){const t=words(cl);if(t.length<2)return null;
+  const last=bare(t[t.length-1]),L=last.toLowerCase();
+  if(PRED.test(bare(t[0]))&&t.length>1&&/^(nur|auch|lediglich|allein|insbesondere|der|die|das|[A-ZÄÖÜ])/.test(t[1])){const rest=artify(t.slice(1),'nom');return bare(t[0]).toLowerCase()+' '+(isPlNP(rest.filter(w=>!/^(nur|auch|lediglich|allein|insbesondere)$/i.test(w)))?'seien':'sei')+' '+rest.join(' ')}
+  const two=t.length>2&&PRED.test(bare(t[t.length-2])+' '+L);
+  const adj=/^[a-zäöüß]/.test(last),sfx=adj&&/(ig|lich|bar|sam|haft|isch|los|voll|reich|gemäß|mäßig|widrig|fähig|frei|wert|fest)$/.test(L)&&!/^(nicht|kaum|auch|noch|wohl)$/.test(L);
+  const isP=(adj&&PRED.test(L))||two||sfx,isPart=!isP&&adj&&PART.test(L);
+  if(!isP&&!isPart)return null;
+  const body=artify(t.slice(0,two?-2:-1),'nom'),n=npLen(body);if(!n)return null;
+  const np=body.slice(0,n),mid=body.slice(n),aux=isPlNP(np)?'seien':'sei',pred=two?bare(t[t.length-2])+' '+last:last;
+  const w=isPart&&!SEINP.test(L)?['worden']:[];
+  if(/^kein/i.test(np[0]))return['es',aux,...np,...mid,pred,...w].join(' ');
+  if(!isPart&&mid.length&&mid.length<=4&&/^(mit|zu|zur|zum|über|für|gegen|von|vom)$/i.test(mid[0]))return[...np,...mid,aux,pred].join(' ');
+  return[...np,aux,...mid,pred,...w].join(' ')}
+/* Ganze Notiz in indirekte Rede: jede Teilaussage für sich; Fundstellen kommen in Klammern */
+function smart(x,p){const parts=x.split(/,\s+/);const out=[];let conv=0;
+  for(const cl of parts){
+    if(/^(§|Art\.|Bl\.|Anl\.?|Anlage|vgl\.|S\.|Seite|Rn\.|ASt\s?\d|AG\s?\d|K\s?\d|B\s?\d)/.test(cl)&&out.length){out[out.length-1]+=` (${cl})`;continue}
+    if(hasVerb(cl)){out.push(indirect(artify(words(cl),'nom').join(' '),p));continue}
+    const f=frag(cl);if(f==null)return null;out.push(f);conv++}
+  return conv||parts.length>1?out.join(', '):null}
+const sideOf=(r,c)=>isW(r)?c.wir:partyOf[r]||(/^(KL|BK|BG)$/.test(r)?r:null);
+
 function sentence(e,c,prev){
   const p=P(e.role,c),S=cap(p.nom),v=(a,b)=>p.pl?b:a;
   const raw=trimP(e.note||'');const x=trimP(expand(raw,c,e.role));
   switch(e.act){
     case'erkl':{const q=prev&&prev.act==='frage'&&prev.role!==e.role?P(prev.role,c):null;
       if(!x)return'';
-      const body=hasVerb(x)?', '+indirect(x,p):': '+cap(x);
-      return q?`Auf Frage ${q.gen} ${v('erklärt','erklären')} ${p.nom}${body}.`:`${S} ${v('erklärt','erklären')}${body}.`}
+      const yn=/^(nein|ja|jein)\b[,.!]?\s*/i.exec(x);
+      if(q&&yn&&!/^jein/i.test(yn[1])){const rest=x.slice(yn[0].length).trim(),vb=/^n/i.test(yn[1])?v('verneint','verneinen'):v('bejaht','bejahen');
+        const sm=rest&&(smart(rest,p)||(hasVerb(rest)?indirect(artify(words(rest),'nom').join(' '),p):null));
+        return`Auf Frage ${q.gen} ${vb} ${p.nom} dies${rest?(sm?` und ${v('erklärt','erklären')}, ${sm}`:` und ${v('erklärt','erklären')}: ${cap(rest)}`):''}.`}
+      const sm=smart(x,p),body=sm?', '+sm:hasVerb(x)?', '+indirect(artify(words(x),'nom').join(' '),p):': '+cap(x);
+      let vb=v('erklärt','erklären');
+      if(!q&&prev&&prev.kind==='say'&&['erkl','bestr','einr','woertl'].includes(prev.act)){if(prev.role===e.role)vb=v('ergänzt','ergänzen');else{const a=sideOf(prev.role,c),b=sideOf(e.role,c);if(a&&b&&a!==b)vb=v('erwidert','erwidern')}}
+      return q?`Auf Frage ${q.gen} ${v('erklärt','erklären')} ${p.nom}${body}.`:`${S} ${vb}${body}.`}
     case'frage':return hasVerb(x)?`${S} ${v('fragt','fragen')}, ${WQ.test(x)?moveVerb(x):'ob '+moveVerb(x)}.`:`${S} ${v('fragt','fragen')}: ${cap(x)}?`;
-    case'hinw':return/^auf\s/i.test(x)?`${S} weist ${x} hin.`:hasVerb(x)?`${S} weist darauf hin, ${dassC(x)}.`:`${S} weist auf Folgendes hin: ${cap(x)}.`;
-    case'rauff':return hasVerb(x)?`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`:`${S} äußert folgende vorläufige Rechtsauffassung: ${cap(x)}.`;
+    case'hinw':{if(/^auf\s/i.test(x))return`${S} weist ${x} hin.`;if(hasVerb(x)&&!/,/.test(x))return`${S} weist darauf hin, ${dassC(artify(words(x),'nom').join(' '))}.`;const sm=smart(x,p);return sm?`${S} weist darauf hin, ${sm}.`:hasVerb(x)?`${S} weist darauf hin, ${dassC(x)}.`:`${S} weist auf Folgendes hin: ${cap(x)}.`}
+    case'rauff':{if(hasVerb(x)&&!/,/.test(x))return`${S} äußert die vorläufige Rechtsauffassung, ${dassC(artify(words(x),'nom').join(' '))}.`;const sm=smart(x,p);return sm?`${S} äußert die vorläufige Rechtsauffassung, ${sm}.`:hasVerb(x)?`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`:`${S} äußert folgende vorläufige Rechtsauffassung: ${cap(x)}.`}
     case'antr':return /(\bzu\s+\w+en|\w+zu\w{2,}en)\b/.test(x)?`${S} ${v('beantragt','beantragen')}, ${x}.`:`${S} ${v('beantragt','beantragen')} ${x}.`;
-    case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:(/\b(nicht|kein\w*|nie)\b/i.test(x)?`${S} ${v('bestreitet','bestreiten')} und ${v('trägt','tragen')} vor: ${cap(x)}.`:`${S} ${v('bestreitet','bestreiten')} ${x}.`);
-    case'einr':return hasVerb(x)?`${S} ${v('räumt','räumen')} ein, ${dassC(x)}.`:`${S} ${v('räumt','räumen')} ${x} ein.`;
-    case'unstr':return hasVerb(x)?`Unstreitig ist, ${dassC(x)}.`:`Unstreitig ist ${x}.`;
+    case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:(/\b(nicht|kein\w*|nie)\b/i.test(x)?(smart(x,p)?`${S} ${v('bestreitet','bestreiten')} dies und ${v('trägt','tragen')} vor, ${smart(x,p)}.`:`${S} ${v('trägt','tragen')} bestreitend vor: ${cap(x)}.`):`${S} ${v('bestreitet','bestreiten')} ${artify(words(x),'acc').join(' ')}.`);
+    case'einr':return hasVerb(x)?`${S} ${v('räumt','räumen')} ein, ${dassC(x)}.`:`${S} ${v('räumt','räumen')} ${artify(words(x),'acc').join(' ')} ein.`;
+    case'unstr':return hasVerb(x)?`Unstreitig ist, ${dassC(x)}.`:`Unstreitig ist ${artify(words(x),'nom').join(' ')}.`;
     case'vgl':return`${S} ${v('unterbreitet','unterbreiten')} folgenden Vergleichsvorschlag: ${cap(x)}.`;
     case'zust':return`${S} ${v('stimmt','stimmen')} ${x||'dem Vorschlag'} zu.`;
     case'abl':return`${S} ${v('lehnt','lehnen')} ${x||'den Vorschlag'} ab.`;
@@ -579,7 +640,7 @@ function anwesend(c){
     if(!V&&r==='BK'&&c.bkDaP)a.push(`${cap(p.nom)} ist persönlich anwesend.`);
     if(ps[r])a.push(`Für ${p.acc} ist ${ps[r]} anwesend.`);
   }
-  return a.join(' ')||'Anwesend: [?] – Namen unter „Akte“ ergänzen, dann wird der Satz automatisch vollständig.';
+  return a.join(' ')||'Anwesend: [?] – Namen unter „Vorbereiten“ ergänzen, dann wird der Satz automatisch vollständig.';
 }
 
 const typTitle=c=>({guete:'Güteverhandlung',haupt:'Haupttermin',kammer:'Kammertermin',beweis:'Beweisaufnahme',vgl:'Vergleichsverhandlung',muendl:'Mündliche Verhandlung',olg:'Mündliche Verhandlung vor dem Vergabesenat',sonst:'Sitzung'})[c.typ]||'Sitzung';
@@ -753,9 +814,10 @@ function parseInput(){
   if(act==='erkl'){const k=[[/^(bestreitet|bestreite|bestritten|bestr\.?)\s+/i,'bestr'],[/^(beantragt|beantrage|antrag|antr\.?)\s+/i,'antr'],[/^(räumt ein|eingeräumt|einr\.?)[:\s]\s*/i,'einr'],[/^(hinweis|hinw\.?)\s+/i,'hinw'],[/^(notiz|nb)[:\s]\s*/i,'notiz']].find(([re,k])=>re.test(x)&&(ACTS[k].only?ACTS[k].only===role:(k==='notiz'||role!=='G')));if(k){act=k[1];x=x.replace(k[0],'')}}
   if(c.vern&&act==='erkl'&&role!==c.vern.z&&!/^["„]/.test(x)&&x.trim())act='frage';
   if(/^["„]/.test(x))act='woertl';else if(/\?\s*$/.test(x)&&act==='erkl')act='frage';
-  if(/^!/.test(x)){imp=true;x=x.slice(1)}
+  let ask=false;
+  for(let k=0;k<2;k++){if(/^!\s*/.test(x)){imp=true;x=x.replace(/^!\s*/,'')}if(/^\?\s*/.test(x)){ask=true;x=x.replace(/^\?\s*/,'')}}
   if(ACTS[act].only&&ACTS[act].only!==role)act='erkl';
-  return{role,act,note:x,imp};
+  return{role,act,note:x,imp,ask};
 }
 const HINT='Hier erscheint der fertige Satz.';
 function preview(){
@@ -765,6 +827,7 @@ function preview(){
   const typing=!!$('#inp').value.trim(),nx=$('#next'),tip=$('#tip');
   const qs=c.qs||[],cq=qs.find(x=>x.id===st.q);if(st.q&&!cq)st.q=null;
   let pre='';
+  if(paused(c))pre+=`<button class="nx pause" data-pause="1">Für die Pause${pauseItems(c).n?' · '+pauseItems(c).n:''}</button>`;
   if(c.vern)pre+=`<button class="nx vern" data-vend="1" title="Befragung beenden">Befragung: ${esc(roleLabel(c.vern.z,c))} <b>✕</b></button>`;
   if(cq)pre+=`<button class="nx qon" data-qs="1">Thema: ${esc(cq.t)}</button><button class="nx x" data-qoff="1" aria-label="Thema lösen">✕</button>`;
   else if(qs.length)pre+=`<button class="nx qbtn" data-qs="1">Themen ${qs.filter(x=>x.done).length}/${qs.length}</button>`;
@@ -809,7 +872,7 @@ function autoNext(e,c){
 function addEntry(){
   const c=C(),q=parseInput();
   if(!q.note.trim()&&!['zust','abl'].includes(q.act))return;
-  const e={id:uid(),t:now(),ts:Date.now(),kind:'say',role:q.role,act:q.act,note:q.note.trim(),imp:q.imp||st.imp,ask:st.ask};
+  const e={id:uid(),t:now(),ts:Date.now(),kind:'say',role:q.role,act:q.act,note:q.note.trim(),imp:q.imp||st.imp,ask:q.ask||st.ask};
   tagQ(c,e);
   if(isW(e.role)&&!(c.team||[]).includes(e.role.slice(2)))c.team=[...(c.team||[]),e.role.slice(2)];
   c.entries.push(e);c.beispiel=false;
@@ -822,6 +885,7 @@ function addEv(k,d){
   if(k==='belehr'){c.vern={z:(d&&d.z)||'Z1',asker:'G'};st.role='G'}
   if(k==='entl'||k==='ende')delete c.vern;
   save();renderCap();scrollEnd();
+  if(k==='unterbr'&&pauseItems(c).n)setTimeout(sheetPause,350);
   toast(EV[k].l+' eingetragen',()=>{const i=c.entries.indexOf(e);if(i>=0)c.entries.splice(i,1);save();renderCap()});
 }
 function renderCap(){renderBar();renderTimeline();renderComposer()}
@@ -890,7 +954,7 @@ function sheetCases(){
 const SIDE={zivil:['Kläger(in)','Beklagte(r)'],arbeit:['Kläger(in)','Beklagte(r)'],vergabe:['Antragstellerin','Antragsgegnerin / Auftraggeber']};
 function sheetNewCase(){
   const cur=C(),courts=[...new Set(db.cases.map(c=>c.gericht).filter(Boolean))];
-  const h=sh('Neue Verhandlung','Nur das Nötigste – alles andere später unter „Akte“ oder gar nicht.','cases')+`
+  const h=sh('Neue Verhandlung','Nur das Nötigste – alles andere später unter „Vorbereiten“ oder gar nicht.','cases')+`
   <div class="seg" id="ncG" style="margin-bottom:12px">${[['zivil','Zivilrecht'],['vergabe','Vergaberecht'],['arbeit','Arbeitsrecht']].map(([k,l])=>`<button data-g="${k}" aria-pressed="${(cur.gebiet||'zivil')===k}">${l}</button>`).join('')}</div>
   <div class="fgrid">
     <label class="field">Folgetermin von (übernimmt alle Angaben)<select id="ncFrom"><option value="">– neu –</option>${db.cases.filter(c=>!c.beispiel).map(c=>`<option value="${c.id}">${esc((c.az||'ohne Az.')+' · '+(c.gericht||''))}</option>`).join('')}</select></label>
@@ -966,6 +1030,28 @@ function tipFor(c){const E=c.entries,V=isV(c),off=c.tipOff||{},L=[];
   add('qopen'+open.length,open.length&&(has('antr')||has('antrV')||has('ende')||E.length>=12),`Noch nicht angesprochen: ${open.slice(0,2).map(q=>q.t).join(', ')}${open.length>2?' …':''}`,'qs','Themen');
   return L[0]||null}
 
+/* ---------- Für die Pause: Nachfragen, Wichtiges, offene Themen, Fristen ---------- */
+function paused(c){const E=c.entries;let u=-1,f=-1;E.forEach((e,i)=>{if(e.ev==='unterbr')u=i;if(e.ev==='forts'||e.ev==='ende')f=i});return u>f}
+function pauseItems(c){const E=c.entries,ask=[],imp=[];
+  E.forEach((e,i)=>{if(e.kind!=='say')return;if(e.ask)ask.push([e,textOf(e,c,i)]);else if(e.imp)imp.push([e,textOf(e,c,i)])});
+  const open=(c.qs||[]).filter(q=>!q.done).map(q=>q.t);
+  const dl=E.filter(e=>e.kind==='ev'&&['nachl','vgl','fristv','entsch','verk'].includes(e.ev)).map(e=>textOf(e,c,E.indexOf(e)));
+  return{ask,imp,open,dl,n:ask.length+open.length}}
+function pauseText(c){const P0=pauseItems(c),L=[`Pause – ${c.az||''} ${c.gericht||''}`.trim(),''];
+  const sec=(t,l)=>{if(l.length)L.push(t,...l.map(x=>'– '+x),'')};
+  sec('Nachfragen',P0.ask.map(x=>x[1]));sec('Wichtig',P0.imp.map(x=>x[1]));sec('Noch nicht angesprochen',P0.open);sec('Fristen und Termine',P0.dl);
+  return L.join('\n').trim()}
+function sheetPause(){const c=C(),P0=pauseItems(c);
+  const li=(l,done)=>`<ul class="plist">${l.map(([e,t])=>`<li><span>${esc(t)}</span>${done?`<button class="tx" data-pdone="${e.id}" aria-label="Erledigt" title="Erledigt">✓</button>`:''}</li>`).join('')}</ul>`;
+  let h=sh('Für die Pause','Was du klären, abstimmen oder nachfragen wolltest.');
+  if(P0.ask.length)h+=`<h3>Nachfragen (${P0.ask.length})</h3>${li(P0.ask,true)}`;
+  if(P0.open.length)h+=`<h3>Noch nicht angesprochen</h3><ul class="plist">${P0.open.map(t=>`<li><span>${esc(t)}</span></li>`).join('')}</ul>`;
+  if(P0.imp.length)h+=`<h3>Als wichtig markiert</h3>${li(P0.imp,false)}`;
+  if(P0.dl.length)h+=`<h3>Fristen und Termine bisher</h3><ul class="plist">${P0.dl.map(t=>`<li><span>${esc(t)}</span></li>`).join('')}</ul>`;
+  if(!P0.ask.length&&!P0.open.length&&!P0.imp.length&&!P0.dl.length)h+=`<p class="muted">Nichts offen. Mit <b>?</b> markierte Einträge und offene Themen erscheinen hier.</p>`;
+  h+=`<div class="btns" style="margin-top:14px"><button class="btn" data-pcopy="1">Liste kopieren</button>${paused(c)?'<button class="btn pri" data-pforts="1">Sitzung wird fortgesetzt</button>':''}</div>`;
+  openSheet(h)}
+
 /* ---------- Protokoll ---------- */
 /* Dokument: Kopf, Zusammenfassung nach Themen, Verlauf, Fristen, offene Punkte */
 function protocol(c,o={}){
@@ -1020,6 +1106,8 @@ function protocol(c,o={}){
     const blick=[];
     const has=k=>E.find(e=>e.ev===k);
     const zs=[...new Set(E.filter(e=>(e.role&&e.role[0]==='Z')||e.ev==='belehr').map(e=>P(e.role&&e.role[0]==='Z'?e.role:((e.d||{}).z||'Z1'),c).nom))];
+    const tOn=teamOn(c);if(tOn.length)blick.push('Für uns: '+tOn.map(k=>tName(teamOf('W:'+k))).join(', '));
+    const qsDone=(c.qs||[]).filter(q=>E.some(e=>e.q===q.id));if(qsDone.length)blick.push('Erörtert: '+qsDone.map(q=>q.t).join('; '));
     if(zs.length)blick.push('Vernommen: '+zs.join(', '));
     const nStreit=T.streit.length,nHinw=T.hinw.length;
     if(nHinw)blick.push(`${nHinw} Hinweis${nHinw>1?'e':''} ${V?'der Vergabekammer':'des Gerichts'}`);
@@ -1030,6 +1118,7 @@ function protocol(c,o={}){
     else if(has('rueckn')||has('ruecknV'))erg=V?'Nachprüfungsantrag zurückgenommen':'Klage zurückgenommen';
     else if(has('anerk'))erg='Anerkenntnis';
     else if(has('erled')||has('erledV'))erg='Erledigung erklärt';
+    else if(has('fristv')&&(has('fristv').d||{}).bis)erg=`Entscheidungsfrist verlängert bis ${dfmt(has('fristv').d.bis)}`;
     else{const k=has('verk'),en=has('entsch');if(k&&k.d&&k.d.dat)erg=`Verkündungstermin am ${dfmt(k.d.dat)}`;else if(en)erg='Entscheidung ergeht schriftlich';else if(has('bb'))erg='Beweisbeschluss';}
     if(has('keine')&&!vg)erg=(erg?erg+'; ':'')+'keine Einigung';
     if(erg)blick.push('Ergebnis: '+erg);
@@ -1163,6 +1252,10 @@ document.addEventListener('click',ev=>{
   if(d.post){st.post=d.post;go('post');return}
   if(d.more){sheetWho();return}
   if(d.qs){sheetQs();return}
+  if(d.pause){sheetPause();return}
+  if(d.pdone){const e=c.entries.find(x=>x.id===d.pdone);if(e){e.ask=false;e.askDone=true;save();sheetPause();renderCap()}return}
+  if(d.pforts){closeSheet();addEv('forts',{});return}
+  if(d.pcopy){copy(pauseText(c));return}
   if(d.tadd){c.team=[...(c.team||[]),d.tadd];db.set.lastTeam=c.team.slice();st.role='W:'+d.tadd;st.auto=false;save();closeSheet();renderCap();$('#inp').focus();return}
   if(d.tt){const k=d.tt,on=c.team||[];c.team=on.includes(k)?on.filter(x=>x!==k):[...on,k];db.set.lastTeam=c.team.slice();save();renderAkte();return}
   if(d.tdel!=null){TEAM.splice(+d.tdel,1);save();renderAkte();return}
@@ -1221,7 +1314,10 @@ akte.addEventListener('input',e=>{const t=e.target,c=C();
   if(t.dataset.tk!=null){const tt=TEAM[+t.dataset.tk],f=t.dataset.tf;if(f==='k'){const old=tt.k;tt.k=t.value.trim();for(const cc of db.cases)if(cc.team)cc.team=cc.team.map(x=>x===old?tt.k:x)}else tt[f]=t.value;save();return}
   if(t.dataset.set){db.set[t.dataset.set]=t.checked;save()}});
 akte.addEventListener('keydown',e=>{if(e.target.id==='qNew'&&e.key==='Enter'){e.preventDefault();if(e.target.value.trim()){addQ(C(),e.target.value);save();renderAkte();$('#qNew').focus()}}});
-akte.addEventListener('change',e=>{const k=e.target.dataset.k||'';if(k.startsWith('g.')||k==='gform'||e.target.dataset.zk==='g'||k.endsWith('Name'))renderAkte()});
+let aktePending=false;
+const akteSafe=()=>{setTimeout(()=>{const a=document.activeElement;if(a&&akte.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){aktePending=true;return}aktePending=false;renderAkte()},0)};
+akte.addEventListener('change',e=>{const k=e.target.dataset.k||'';if(k.startsWith('g.')||k==='gform'||e.target.dataset.zk==='g'||e.target.dataset.tf==='g')renderAkte();else if(k.endsWith('Name')||e.target.dataset.tk!=null)akteSafe()});
+akte.addEventListener('focusout',e=>{if(aktePending&&!(e.relatedTarget&&akte.contains(e.relatedTarget)))akteSafe()});
 akte.addEventListener('click',e=>{const id=e.target.closest('button')&&e.target.closest('button').id;
   if(id==='bkExp')shareOrSave(`Mitschrift-Sicherung-${today()}.json`,'application/json',JSON.stringify({app:'vmitschrift',v:1,cases:db.cases.filter(c=>!c.beispiel)},null,1));
   if(id==='bkImp')$('#importFile').click();

@@ -245,3 +245,8 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
 .trow{display:flex;gap:6px;align-items:center}
 .trow .inp{min-width:0;flex:1}
 .trow select{flex:0 0 auto;max-width:42%}
+
+.nx.pause{background:color-mix(in srgb,var(--ask) 22%,var(--surface));color:var(--ink)}
+.plist{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:6px}
+.plist li{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:8px 6px 8px 12px;font-size:14.5px;line-height:1.4}
+.plist li span{flex:1;min-width:0}

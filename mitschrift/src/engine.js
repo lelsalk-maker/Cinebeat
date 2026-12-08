@@ -80,7 +80,7 @@ const K={
 };
 const builtin=c=>[...(K[c.gebiet]||K.zivil),...K_COMMON];
 const FIN=new Set('ist sind war waren hat haben hatte hatten habe wird werden wurde wurden kann können konnte konnten muss müssen musste mussten soll sollen sollte sollten will wollen wollte darf dürfen durfte dürfte könnte müsste möchte möchten sei seien gibt gab liegt lag liegen lagen geht ging kam kommt weiß wusste hätte wäre steht stand stehen fehlt fehlen fehlte gilt galt reicht reichte läuft lief trifft traf stimmt passt bestand besteht erfolgte erhielt erhielten zahlte zahlten lieferte rügte rügten sagte sagten bestätigte schickte sandte nahm bekam fand ließ wollten konnten mussten durften sollten gehört gehörte verlangt verlangte fordert forderte'.split(' '));
-const KONJ={lagen:['hätten','gelegen'],lag:['habe','gelegen'],gab:['habe','gegeben'],kam:['sei','gekommen'],kamen:['seien','gekommen'],wusste:['habe','gewusst'],ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
+const KONJ={fehlt:'fehle',liegt:'liege',gibt:'gebe',geht:'gehe',kommt:'komme',besteht:'bestehe',steht:'stehe',gilt:'gelte',reicht:'reiche',passt:'passe',zahlt:'zahle',trifft:'treffe',bleibt:'bleibe',folgt:'folge',ergibt:'ergebe',hält:'halte',sieht:'sehe',macht:'mache',braucht:'brauche',enthält:'enthalte',liegen:'lägen',fehlte:['habe','gefehlt'],lag:['habe','gelegen'],lagen:['hätten','gelegen'],lag:['habe','gelegen'],gab:['habe','gegeben'],kam:['sei','gekommen'],kamen:['seien','gekommen'],wusste:['habe','gewusst'],ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
 const DAT_P=new Set('mit von bei nach zu aus seit gegenüber gemäß laut entgegen'.split(' ')),ACC_P=new Set('für gegen durch ohne um wider'.split(' '));
 const ARTS={des:'bg',dem:'bd',den:'bd',der:'w',die:'bn'};
 function userK(c){return(c.kuerzel||'').split('\n').map(l=>l.split('=')).filter(a=>a.length>1&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join('=').trim()])}
@@ -88,10 +88,12 @@ function expand(x,c,role){
   const list=[...userK(c),...builtin(c)].sort((a,b)=>b[0].length-a[0].length);
   const party=partyOf[role]||c.wir||'';
   if(party)x=x.replace(/(^|\s)(mein(e)?\s+)?(Mandant(in)?|Mdt\.?|Mdtin\.?)(?=$|[\s,.;:!?])/g,(m,a)=>a+'{'+party+'}');
+  x=x.replace(/(^|\s)(ASt|AG|Ag|BGl|K|B)\s?(\d+)\b/g,'$1$2\u200b$3');
   for(const [k,v] of list){
     const re=new RegExp('(^|[\\s(„"])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s,.;:!?)“"])','g');
     x=x.replace(re,(m,a)=>a+v);
   }
+  x=x.replace(/\u200b/g,' ');
   x=x.replace(/^(Kammer|Vergabekammer|VK)\b/,m=>'die '+(m==='VK'?'Vergabekammer':m)).replace(/^Gericht\b/,'das Gericht');
   return x.replace(/((?:^|[^\wäöüÄÖÜß])([\wäöüÄÖÜß]+)\s+)?\{(KL|BK|KV|BV|BGV|BG|G|SV)\}/gi,(m,pre,w,r,off)=>{const p=P(r.toUpperCase(),c),lo=(w||'').toLowerCase();pre=pre||'';
     if(ARTS[lo]){const f=ARTS[lo]==='w'?(p.w?p.bd:p.bn):p[ARTS[lo]]||p.bn;return pre+f}
@@ -133,21 +135,75 @@ const ACTS={
   woertl:{l:'wörtlich',n:'Wörtlich'},vgl:{l:'Vergleichsvorschlag',n:'Vergleichsvorschlag'},zust:{l:'stimmt zu',n:'Zustimmung'},abl:{l:'lehnt ab',n:'Ablehnung'},unstr:{l:'unstreitig',n:'Unstreitig'},
   rauff:{l:'Rechtsauffassung',n:'Rechtsauffassung',only:'G'},besch:{l:'Beschluss',n:'Beschluss',only:'G'},notiz:{l:'Notiz für mich',n:'Notiz'}
 };
+
+/* ---------- Stichpunkte → vollständige Sätze (nur Grammatik, kein neuer Inhalt) ---------- */
+const NG={Preisprüfung:'f',Prüfung:'f',Schwärzung:'f',Einsicht:'f',Beanstandung:'f',Bedenken:'p',Entscheidung:'f',Rüge:'f',Rügen:'p',Angebot:'n',Angebote:'p',Zugang:'m',Vorabinformation:'f',Referenzen:'p',Referenz:'f',Zuschlag:'m',Wertung:'f',Eignung:'f',Nachweis:'m',Nachweise:'p',Frist:'f',Antrag:'m',Schriftsatz:'m',Vergabevermerk:'m',Akteneinsicht:'f',Mail:'f','E-Mail':'f',Rechnung:'f',Mängel:'p',Mangel:'m',Abnahme:'f',Vertrag:'m',Leistung:'f',Leistungen:'p',Zahlung:'f',Kündigung:'f',Ausschluss:'m',Aufklärung:'f',Preis:'m',Preise:'p',Kalkulation:'f',Unterlagen:'p',Nachforderung:'f',Auftrag:'m',Leistungsverzeichnis:'n',Gutachten:'n',Risse:'p',Riss:'m',Fotos:'p',Foto:'n',Klage:'f',Forderung:'f',Werklohnforderung:'f',Bekanntmachung:'f',Bewertung:'f',Präsentation:'f',Konzept:'n',Konzepte:'p',Zuschlagskriterien:'p',Eignungskriterien:'p',Vergabeunterlagen:'p',Vergabeakte:'f',Dokumentation:'f',Schwärzungen:'p',Rügefrist:'f',Rechtzeitigkeit:'f',Eigenerklärungen:'p',Eigenerklärung:'f',Unterschrift:'f',Wertungsmatrix:'f',Punktzahl:'f',Gewichtung:'f',Kriterien:'p',Kriterium:'n',Begründung:'f',Nachprüfungsantrag:'m',Beschwerde:'f',Vergleich:'m',Vorschlag:'m',Bauzeit:'f',Mehrkosten:'p',Kosten:'p',Schaden:'m',Betrag:'m',Summe:'f',Zinsen:'p',Werklohn:'m',Vortrag:'m',Beweisaufnahme:'f',Aussage:'f',Anlage:'f',Anlagen:'p',Markterkundung:'f',Kostenschätzung:'f',Losaufteilung:'f',Zuschlagsentscheidung:'f',Aufhebung:'f',Vergabeverfahren:'n',Zertifikat:'n',Zertifikate:'p',Bescheinigung:'f',Erklärungen:'p',Angaben:'p',Fristverlängerung:'f',Mitteilung:'f',Information:'f',Absage:'f',Bieterfrage:'f',Bieterfragen:'p',Bewertungsmatrix:'f',Teilnahmeantrag:'m',Nebenangebot:'n',Nachunternehmer:'m',Umsätze:'p',Umsatz:'m',Personal:'n',Ausschreibung:'f',Vorgabe:'f',Vorgaben:'p',Anforderung:'f',Anforderungen:'p',Mindestanforderungen:'p',Aufmaß:'n',Schlussrechnung:'f',Abschlagsrechnung:'f',Nachtrag:'m',Nachträge:'p',Bedenkenanzeige:'f',Behinderungsanzeige:'f',Mängelrüge:'f',Frist:'f',Kündigungserklärung:'f',Abmahnung:'f',Zeugnis:'n',Vergütung:'f'};
+const ART={nom:{m:'der',f:'die',n:'das',p:'die'},acc:{m:'den',f:'die',n:'das',p:'die'},gen:{f:'der',p:'der'}};
+const DETS=/^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|keinen|keinem|keiner|keines|sein|seine|seinen|ihr|ihre|ihren|unser|unsere|dieser|diese|dieses|diesen|alle|beide|mehrere|einige|sämtliche|jede|jeder|jedes|welche)$/i;
+const NOTNOUN=/^(schon|bereits|erst|nur|auch|nicht|wohl|eventuell|möglicherweise|jedenfalls|ggf\.?|gegebenenfalls|laut|nach|vor|bei|mit|per|am|im|in|an|auf|aus|für|von|vom|zum|zur|seit|bis|durch|ohne|wegen|trotz|zudem|außerdem|insoweit|daher|damit|dann|so|hier|dort|heute|gestern|damals|insgesamt|allerdings|jedoch|aber|und|oder|sowie|eher|ebenfalls|weiterhin|nein|ja|ok|okay|unklar)$/i;
+const PRED=new RegExp('^('+['unstreitig','streitig','strittig','unbestritten','bestritten','verspätet','verfristet','rechtzeitig','fristgerecht','unvollständig','vollständig','ausreichend','unzureichend','zulässig','unzulässig','begründet','unbegründet','nachweisbar','belegbar','fehlerhaft','präkludiert','unklar','klar','offen','erforderlich','notwendig','zutreffend','unzutreffend','plausibel','unplausibel','nachvollziehbar','auskömmlich','unauskömmlich','sichtbar','erkennbar','erledigt','bekannt','unbekannt','falsch','richtig','korrekt','möglich','unmöglich','wirtschaftlich','unwirtschaftlich','angemessen','unangemessen','ungewöhnlich niedrig','zu niedrig','zu hoch','vergaberechtswidrig','rechtswidrig','rechtmäßig','wirksam','unwirksam','mangelhaft','mangelfrei','fällig','verjährt','gerechtfertigt','ungerechtfertigt','berechtigt','unberechtigt','geeignet','ungeeignet','ordnungsgemäß','vertretbar','unvertretbar','eindeutig','widersprüchlich','intransparent','transparent','dokumentiert','undokumentiert','gegeben','zuständig','unzuständig','vorhanden','erfüllt','unerfüllt','maßgeblich','unerheblich','erheblich','entscheidend','irrelevant','relevant','unstimmig','schlüssig','unschlüssig','substantiiert','unsubstantiiert','nötig','sinnvoll','denkbar','fraglich','zweifelhaft','problematisch','unproblematisch','zugegangen','ausgeschlossen'].join('|')+')$','i');
+const PART=/^((ab|an|auf|aus|bei|ein|mit|nach|vor|zu|zurück|fest|dar|vorbei|weg|hin|her|nach|um|zusammen|weiter)?ge[a-zäöüß]{2,}(t|en)|(be|er|ver|ent|zer|über|unter|miss|hinter|ab|an|auf|aus|bei|ein|mit|nach|vor|zu)?[a-zäöüß]{2,}iert|(be|er|ver|ent|zer|über|unter|miss|hinter)[a-zäöüß]{2,}(t|en))$/;
+const SEINP=/(gekommen|gegangen|getreten|gefallen|geblieben|gewesen|gewachsen|gelaufen|gefahren|geworden|geschehen|passiert|erschienen|entstanden|eingetreten|aufgetreten|eingegangen|ausgefallen|verstrichen|abgelaufen|zugegangen|angekommen|verstorben|gestiegen|gesunken|misslungen|gelungen|erfolgt|zurückgetreten|ausgeschieden|eingelangt|verblieben)$/;
+const bare=w=>String(w||'').replace(/[,.;:!?]+$/,'');
+const nounG=w=>NG[bare(w)];
+/* Artikel ergänzen: am Satzanfang (auch nach „nur“) und zwischen zwei Sachbegriffen („Nachweis Referenzen“ → „Nachweis der Referenzen“) */
+function artify(t,cas){t=t.slice();
+  let i=0;if(t.length>1&&/^(nur|auch|lediglich|allein|insbesondere)$/i.test(t[0]))i=1;
+  const g=nounG(t[i]);if(g&&/^[A-ZÄÖÜ]/.test(t[i])&&!(i>0&&DETS.test(t[i-1])))t.splice(i,0,ART[cas][g]);
+  for(let j=1;j<t.length;j++){const a=nounG(t[j-1]),b=nounG(t[j]);if(a&&!/[,.;:]$/.test(t[j-1])&&b&&ART.gen[b]&&!DETS.test(t[j-1])){t.splice(j,0,ART.gen[b]);j++}}
+  return t}
+function isPlNP(np){const h=np.find(w=>/^[A-ZÄÖÜ]/.test(w)&&!DETS.test(w));const n=parseFloat((np[0]||'').replace(',','.'));
+  if(n>1)return true;if(!h)return false;const g=nounG(h);if(g)return g==='p';return/[aeiou]s$/.test(bare(h))}
+function npLen(t){let i=0;if(!t.length||NOTNOUN.test(bare(t[0])))return 0;
+  if(DETS.test(t[0])||/^\d/.test(t[0]))i=1;
+  while(i<t.length&&/^[a-zäöüß]/.test(t[i])&&!NOTNOUN.test(bare(t[i]))&&!PRED.test(bare(t[i]))&&i<4&&i>0)i++;
+  if(!t[i]||!/^[A-ZÄÖÜ§]/.test(t[i])||/[,;:]$/.test(t[i-1]||''))return 0;i++;
+  while(t[i]&&/^(Frau|Herr|Herrn|Dr\.)$/.test(t[i-1])&&/^[A-ZÄÖÜ]/.test(t[i]))i++;
+  while(t[i]&&/^(der|des)$/.test(t[i])&&t[i+1]&&/^[A-ZÄÖÜ]/.test(t[i+1])){i+=2}
+  return i}
+function frag(cl){const t=words(cl);if(t.length<2)return null;
+  const last=bare(t[t.length-1]),L=last.toLowerCase();
+  if(PRED.test(bare(t[0]))&&t.length>1&&/^(nur|auch|lediglich|allein|insbesondere|der|die|das|[A-ZÄÖÜ])/.test(t[1])){const rest=artify(t.slice(1),'nom');return bare(t[0]).toLowerCase()+' '+(isPlNP(rest.filter(w=>!/^(nur|auch|lediglich|allein|insbesondere)$/i.test(w)))?'seien':'sei')+' '+rest.join(' ')}
+  const two=t.length>2&&PRED.test(bare(t[t.length-2])+' '+L);
+  const adj=/^[a-zäöüß]/.test(last),sfx=adj&&/(ig|lich|bar|sam|haft|isch|los|voll|reich|gemäß|mäßig|widrig|fähig|frei|wert|fest)$/.test(L)&&!/^(nicht|kaum|auch|noch|wohl)$/.test(L);
+  const isP=(adj&&PRED.test(L))||two||sfx,isPart=!isP&&adj&&PART.test(L);
+  if(!isP&&!isPart)return null;
+  const body=artify(t.slice(0,two?-2:-1),'nom'),n=npLen(body);if(!n)return null;
+  const np=body.slice(0,n),mid=body.slice(n),aux=isPlNP(np)?'seien':'sei',pred=two?bare(t[t.length-2])+' '+last:last;
+  const w=isPart&&!SEINP.test(L)?['worden']:[];
+  if(/^kein/i.test(np[0]))return['es',aux,...np,...mid,pred,...w].join(' ');
+  if(!isPart&&mid.length&&mid.length<=4&&/^(mit|zu|zur|zum|über|für|gegen|von|vom)$/i.test(mid[0]))return[...np,...mid,aux,pred].join(' ');
+  return[...np,aux,...mid,pred,...w].join(' ')}
+/* Ganze Notiz in indirekte Rede: jede Teilaussage für sich; Fundstellen kommen in Klammern */
+function smart(x,p){const parts=x.split(/,\s+/);const out=[];let conv=0;
+  for(const cl of parts){
+    if(/^(§|Art\.|Bl\.|Anl\.?|Anlage|vgl\.|S\.|Seite|Rn\.|ASt\s?\d|AG\s?\d|K\s?\d|B\s?\d)/.test(cl)&&out.length){out[out.length-1]+=` (${cl})`;continue}
+    if(hasVerb(cl)){out.push(indirect(artify(words(cl),'nom').join(' '),p));continue}
+    const f=frag(cl);if(f==null)return null;out.push(f);conv++}
+  return conv||parts.length>1?out.join(', '):null}
+const sideOf=(r,c)=>isW(r)?c.wir:partyOf[r]||(/^(KL|BK|BG)$/.test(r)?r:null);
+
 function sentence(e,c,prev){
   const p=P(e.role,c),S=cap(p.nom),v=(a,b)=>p.pl?b:a;
   const raw=trimP(e.note||'');const x=trimP(expand(raw,c,e.role));
   switch(e.act){
     case'erkl':{const q=prev&&prev.act==='frage'&&prev.role!==e.role?P(prev.role,c):null;
       if(!x)return'';
-      const body=hasVerb(x)?', '+indirect(x,p):': '+cap(x);
-      return q?`Auf Frage ${q.gen} ${v('erklärt','erklären')} ${p.nom}${body}.`:`${S} ${v('erklärt','erklären')}${body}.`}
+      const yn=/^(nein|ja|jein)\b[,.!]?\s*/i.exec(x);
+      if(q&&yn&&!/^jein/i.test(yn[1])){const rest=x.slice(yn[0].length).trim(),vb=/^n/i.test(yn[1])?v('verneint','verneinen'):v('bejaht','bejahen');
+        const sm=rest&&(smart(rest,p)||(hasVerb(rest)?indirect(artify(words(rest),'nom').join(' '),p):null));
+        return`Auf Frage ${q.gen} ${vb} ${p.nom} dies${rest?(sm?` und ${v('erklärt','erklären')}, ${sm}`:` und ${v('erklärt','erklären')}: ${cap(rest)}`):''}.`}
+      const sm=smart(x,p),body=sm?', '+sm:hasVerb(x)?', '+indirect(artify(words(x),'nom').join(' '),p):': '+cap(x);
+      let vb=v('erklärt','erklären');
+      if(!q&&prev&&prev.kind==='say'&&['erkl','bestr','einr','woertl'].includes(prev.act)){if(prev.role===e.role)vb=v('ergänzt','ergänzen');else{const a=sideOf(prev.role,c),b=sideOf(e.role,c);if(a&&b&&a!==b)vb=v('erwidert','erwidern')}}
+      return q?`Auf Frage ${q.gen} ${v('erklärt','erklären')} ${p.nom}${body}.`:`${S} ${vb}${body}.`}
     case'frage':return hasVerb(x)?`${S} ${v('fragt','fragen')}, ${WQ.test(x)?moveVerb(x):'ob '+moveVerb(x)}.`:`${S} ${v('fragt','fragen')}: ${cap(x)}?`;
-    case'hinw':return/^auf\s/i.test(x)?`${S} weist ${x} hin.`:hasVerb(x)?`${S} weist darauf hin, ${dassC(x)}.`:`${S} weist auf Folgendes hin: ${cap(x)}.`;
-    case'rauff':return hasVerb(x)?`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`:`${S} äußert folgende vorläufige Rechtsauffassung: ${cap(x)}.`;
+    case'hinw':{if(/^auf\s/i.test(x))return`${S} weist ${x} hin.`;if(hasVerb(x)&&!/,/.test(x))return`${S} weist darauf hin, ${dassC(artify(words(x),'nom').join(' '))}.`;const sm=smart(x,p);return sm?`${S} weist darauf hin, ${sm}.`:hasVerb(x)?`${S} weist darauf hin, ${dassC(x)}.`:`${S} weist auf Folgendes hin: ${cap(x)}.`}
+    case'rauff':{if(hasVerb(x)&&!/,/.test(x))return`${S} äußert die vorläufige Rechtsauffassung, ${dassC(artify(words(x),'nom').join(' '))}.`;const sm=smart(x,p);return sm?`${S} äußert die vorläufige Rechtsauffassung, ${sm}.`:hasVerb(x)?`${S} äußert die vorläufige Rechtsauffassung, ${dassC(x)}.`:`${S} äußert folgende vorläufige Rechtsauffassung: ${cap(x)}.`}
     case'antr':return /(\bzu\s+\w+en|\w+zu\w{2,}en)\b/.test(x)?`${S} ${v('beantragt','beantragen')}, ${x}.`:`${S} ${v('beantragt','beantragen')} ${x}.`;
-    case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:(/\b(nicht|kein\w*|nie)\b/i.test(x)?`${S} ${v('bestreitet','bestreiten')} und ${v('trägt','tragen')} vor: ${cap(x)}.`:`${S} ${v('bestreitet','bestreiten')} ${x}.`);
-    case'einr':return hasVerb(x)?`${S} ${v('räumt','räumen')} ein, ${dassC(x)}.`:`${S} ${v('räumt','räumen')} ${x} ein.`;
-    case'unstr':return hasVerb(x)?`Unstreitig ist, ${dassC(x)}.`:`Unstreitig ist ${x}.`;
+    case'bestr':return hasVerb(x)?`${S} ${v('bestreitet','bestreiten')}, ${dassC(x)}.`:(/\b(nicht|kein\w*|nie)\b/i.test(x)?(smart(x,p)?`${S} ${v('bestreitet','bestreiten')} dies und ${v('trägt','tragen')} vor, ${smart(x,p)}.`:`${S} ${v('trägt','tragen')} bestreitend vor: ${cap(x)}.`):`${S} ${v('bestreitet','bestreiten')} ${artify(words(x),'acc').join(' ')}.`);
+    case'einr':return hasVerb(x)?`${S} ${v('räumt','räumen')} ein, ${dassC(x)}.`:`${S} ${v('räumt','räumen')} ${artify(words(x),'acc').join(' ')} ein.`;
+    case'unstr':return hasVerb(x)?`Unstreitig ist, ${dassC(x)}.`:`Unstreitig ist ${artify(words(x),'nom').join(' ')}.`;
     case'vgl':return`${S} ${v('unterbreitet','unterbreiten')} folgenden Vergleichsvorschlag: ${cap(x)}.`;
     case'zust':return`${S} ${v('stimmt','stimmen')} ${x||'dem Vorschlag'} zu.`;
     case'abl':return`${S} ${v('lehnt','lehnen')} ${x||'den Vorschlag'} ab.`;
@@ -207,7 +263,7 @@ function anwesend(c){
     if(!V&&r==='BK'&&c.bkDaP)a.push(`${cap(p.nom)} ist persönlich anwesend.`);
     if(ps[r])a.push(`Für ${p.acc} ist ${ps[r]} anwesend.`);
   }
-  return a.join(' ')||'Anwesend: [?] – Namen unter „Akte“ ergänzen, dann wird der Satz automatisch vollständig.';
+  return a.join(' ')||'Anwesend: [?] – Namen unter „Vorbereiten“ ergänzen, dann wird der Satz automatisch vollständig.';
 }
 
 const typTitle=c=>({guete:'Güteverhandlung',haupt:'Haupttermin',kammer:'Kammertermin',beweis:'Beweisaufnahme',vgl:'Vergleichsverhandlung',muendl:'Mündliche Verhandlung',olg:'Mündliche Verhandlung vor dem Vergabesenat',sonst:'Sitzung'})[c.typ]||'Sitzung';
