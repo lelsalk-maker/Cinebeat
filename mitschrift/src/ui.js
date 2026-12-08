@@ -16,7 +16,8 @@ const IC={
 const KEY='vmitschrift-v1',APP_URL='https://lelsalk-maker.github.io/Cinebeat/mitschrift/';
 let db={cases:[],cur:null,set:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.cases)&&s.cases.length)db=s}catch(e){}
-db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true,summary:true},db.set||{});
+db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true,summary:true,team:[{k:'JA',n:'Jonas',g:'m'},{k:'JS',n:'Julius',g:'m'},{k:'AdM',n:'Antonio',g:'m'},{k:'JD',n:'Julia',g:'w'},{k:'LE',n:'Luca',g:'m'}],lastTeam:[]},db.set||{});
+TEAM=db.set.team;
 function samples(){
   const V={id:uid(),beispiel:true,gebiet:'vergabe',wir:'KL',gericht:'Vergabekammer Musterland',az:'VK 2-45/26',datum:today(),typ:'muendl',saal:'Sitzungssaal 3',gegenstand:'Unterhaltsreinigung Schulgebäude, Los 2 (EU-weites offenes Verfahren)',besetzung:'Vorsitzende Dr. Roth, hauptamtliche Beisitzerin Beck, ehrenamtlicher Beisitzer Kühn',gform:'vors',
     klName:'Hanse Gebäudedienste GmbH',kvName:'Rechtsanwältin Dr. Meyer',klPers:'der Geschäftsführer Herr Asmus',bkName:'Stadt Musterstadt',bvName:'Rechtsanwalt Vogt',bkDa:'Frau Lind von der Zentralen Vergabestelle',bgName:'Clean & Care Service GmbH',bgvName:'Rechtsanwältin Schulz',
@@ -126,7 +127,10 @@ function scrollEnd(){requestAnimationFrame(()=>{const t=$('#timeline');const las
 const AL={astv:'KV',agv:'BV',bglv:'BGV',ast:'KL',ag:'BK',bgl:'BG',vk:'G'};
 function parseInput(){
   let x=$('#inp').value,role=st.role,act=st.act,imp=false;const c=C();
-  const m=/^(astv|agv|bglv|ast|ag|bgl|vk|g|kv|bv|kl|bk|sv|p|z\d)[:\s]\s*/i.exec(x);
+  let tm=TEAM.length?new RegExp('^('+TEAM.map(t=>reEsc(t.k)).join('|')+')(:\\s*|\\s+)').exec(x):null;
+  if(!tm){const m2=/^([A-Za-z]{2,4}):\s*/.exec(x);const t=m2&&TEAM.find(t=>t.k.toLowerCase()===m2[1].toLowerCase());if(t)tm=[m2[0],t.k]}
+  if(tm){role='W:'+tm[1];x=x.slice(tm[0].length)}
+  const m=tm?null:/^(astv|agv|bglv|ast|ag|bgl|vk|g|kv|bv|kl|bk|sv|p|z\d)[:\s]\s*/i.exec(x);
   if(m){const lo=m[1].toLowerCase(),r=(isV(c)&&AL[lo])||lo.toUpperCase();if(roles(c).includes(r)){role=r;x=x.slice(m[0].length)}}
   const a=/^(bestr|antr|hinw|vgl|n|einr|unstr|zust|abl|besch)[:]\s*/i.exec(x);
   if(a){act={n:'notiz'}[a[1].toLowerCase()]||a[1].toLowerCase();x=x.slice(a[0].length)}
@@ -161,7 +165,7 @@ function renderComposer(){
   if(ACTS[st.act].only&&ACTS[st.act].only!==st.role)st.act='erkl';
   const pri=primaryRoles(c),inPri=pri.includes(st.role);
   const btn=(r,extra='')=>`<button class="wb${st.auto&&st.role===r?' auto':''}" style="--c:${roleColor(r)}" data-role="${r}" aria-pressed="${st.role===r}" title="${esc(cap(P(r,c).nom))}"><b>${esc(roleLabel(r,c))}</b><small>${roleSub(r,c)}</small>${extra}</button>`;
-  $('#who').style.gridTemplateColumns=`repeat(${pri.length+1},minmax(0,1fr))`;
+  const nb=pri.length+1;$('#who').style.gridTemplateColumns=`repeat(${nb<=6?nb:Math.ceil(nb/2)},minmax(0,1fr))`;
   $('#who').innerHTML=pri.map(r=>btn(r)).join('')+(inPri?'<button class="wb more" data-more="1"><b>Weitere</b><small>Partei, SV</small></button>':btn(st.role).replace('data-role=','data-more="1" data-r='));
   $('#acts').innerHTML=Object.entries(ACTS).filter(([k,a])=>!a.only||a.only===st.role).map(([k,a])=>`<button class="pill act" data-act="${k}" aria-pressed="${st.act===k}">${a.l}</button>`).join('');
   $('#inp').placeholder=cap(P(st.role,c).nom)+' …';
@@ -169,14 +173,14 @@ function renderComposer(){
   preview();
 }
 /* Feste Sprechertasten: Gericht, beide Vertreter, ggf. Beigeladene, aktueller Zeuge – Rest unter „Weitere“ */
-function primaryRoles(c){const V=isV(c),out=['G','KV','BV'];if(V&&c.bgName)out.push('BGV');
+function primaryRoles(c){const V=isV(c),R=roles(c),out=['G',...R.filter(isW),...['KV','BV'].filter(r=>R.includes(r))];if(V&&c.bgName&&R.includes('BGV'))out.push('BGV');
   const zs=zRoles(c);if(zs.length){const last=[...c.entries].reverse().find(e=>e.role&&e.role[0]==='Z'||e.ev==='belehr');let z=last?(last.role&&last.role[0]==='Z'?last.role:(last.d||{}).z):null;if(!zs.includes(z))z=zs[zs.length-1];out.push(z)}
   return out}
-function roleSub(r,c){const V=isV(c);if(c.wir&&(partyOf[r]===c.wir||r===c.wir))return'<i>wir</i>';const wir='';
+function roleSub(r,c){const V=isV(c);if(isW(r))return`<i>${esc(tFirst(teamOf(r)))}</i>`;if(c.wir&&(partyOf[r]===c.wir||r===c.wir))return'<i>wir</i>';const wir='';
   if(r==='G')return V?'Kammer':'Vorsitz';if(r[0]==='Z')return(P(r,c).w?'Zeugin':'Zeuge');
   return({KV:V?'Antragst.':'Kläger',BV:V?'Antragsg.':'Beklagter',BGV:'Beigel.',KL:V?'Partei':'Partei',BK:'Partei',BG:'Partei',SV:'Gutachten',P:'gemeinsam'}[r]||'')+wir}
 function sheetWho(){const c=C(),pri=primaryRoles(c);
-  openSheet(sh('Wer spricht?','Selten Gebrauchte – die wichtigsten liegen fest unten.')+`<div class="evgrid">${roles(c).filter(r=>!pri.includes(r)).map(r=>`<button class="evb" data-role="${r}"><b>${esc(roleLabel(r,c))}</b> <span class="muted">${esc(cap(P(r,c).nom))}</span></button>`).join('')}<button class="evb sug" data-addz="1">+ Zeuge hinzufügen</button></div><h3>Befragung starten</h3><p class="small" style="margin:0 0 8px">Danach wechselt die App selbst: Frage → Antwort → nächste Frage.</p><div class="evgrid">${roles(c).filter(r=>r!=='G'&&r!=='P'&&!/V$/.test(r)).map(r=>`<button class="evb" data-vstart="${r}">${esc(cap(P(r,c).acc))} befragen</button>`).join('')}</div>`)}
+  openSheet(sh('Wer spricht?','Selten Gebrauchte – die wichtigsten liegen fest unten.')+`<div class="evgrid">${roles(c).filter(r=>!pri.includes(r)).map(r=>`<button class="evb" data-role="${r}"><b>${esc(roleLabel(r,c))}</b> <span class="muted">${esc(cap(P(r,c).nom))}</span></button>`).join('')}<button class="evb sug" data-addz="1">+ Zeuge hinzufügen</button></div>${c.wir&&TEAM.some(t=>!(c.team||[]).includes(t.k))?`<h3>Von uns dazuholen</h3><div class="evgrid">${TEAM.filter(t=>!(c.team||[]).includes(t.k)).map(t=>`<button class="evb" data-tadd="${esc(t.k)}"><b>${esc(t.k)}</b> <span class="muted">${esc(tName(t))}</span></button>`).join('')}</div>`:''}<h3>Befragung starten</h3><p class="small" style="margin:0 0 8px">Danach wechselt die App selbst: Frage → Antwort → nächste Frage.</p><div class="evgrid">${roles(c).filter(r=>r!=='G'&&r!=='P'&&!/V$/.test(r)&&!isW(r)).map(r=>`<button class="evb" data-vstart="${r}">${esc(cap(P(r,c).acc))} befragen</button>`).join('')}</div>`)}
 function autoGrow(){const t=$('#inp');t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight+2)+'px'}
 function autoNext(e,c){
   st.auto=false;if(e.kind!=='say'||e.act==='notiz')return;
@@ -191,6 +195,7 @@ function addEntry(){
   if(!q.note.trim()&&!['zust','abl'].includes(q.act))return;
   const e={id:uid(),t:now(),ts:Date.now(),kind:'say',role:q.role,act:q.act,note:q.note.trim(),imp:q.imp||st.imp,ask:st.ask};
   tagQ(c,e);
+  if(isW(e.role)&&!(c.team||[]).includes(e.role.slice(2)))c.team=[...(c.team||[]),e.role.slice(2)];
   c.entries.push(e);c.beispiel=false;
   $('#inp').value='';autoGrow();st.imp=st.ask=false;st.act='erkl';st.role=q.role;
   autoNext(e,c);save();renderCap();scrollEnd();
@@ -280,21 +285,25 @@ function sheetNewCase(){
     <label class="field" id="ncCL" hidden>Beigeladene<input id="ncC" placeholder="optional"></label>
   </div>
   <h3>Wir vertreten</h3><div class="seg" id="ncW"></div>
+  <h3>Von uns dabei</h3><div class="chips" id="ncT"></div>
   <label class="chk" style="margin-top:10px"><input type="checkbox" id="ncNow" checked> Sitzung beginnt jetzt – Aufruf mit Uhrzeit eintragen</label>
   <button class="btn pri wide" id="ncOk" style="margin-top:8px">Verhandlung anlegen</button>`;
   openSheet(h,root=>{
-    let geb=cur.gebiet||'zivil',wir='';
+    let geb=cur.gebiet||'zivil',wir='',tm=(db.set.lastTeam||[]).filter(k=>TEAM.some(t=>t.k===k));
+    const tl=()=>{root.querySelector('#ncT').innerHTML=TEAM.map(t=>`<button class="chipt" data-k="${esc(t.k)}" aria-pressed="${tm.includes(t.k)}"><b>${esc(t.k)}</b> ${esc(tFirst(t))}</button>`).join('')||'<span class="small">Team unter „Vorbereiten“ anlegen.</span>'};tl();
+    root.querySelector('#ncT').onclick=ev=>{const b=ev.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;tm=tm.includes(k)?tm.filter(x=>x!==k):[...tm,k];tl()};
     const lab=()=>{const [a,b]=SIDE[geb];root.querySelector('#ncAL').firstChild.textContent=a;root.querySelector('#ncBL').firstChild.textContent=b;root.querySelector('#ncCL').hidden=geb!=='vergabe';root.querySelector('#ncCourtL').firstChild.textContent=geb==='vergabe'?'Vergabekammer / Vergabesenat':'Gericht';
       const opts=[['KL',a],['BK',b],...(geb==='vergabe'?[['BG','Beigeladene']]:[]),['','–']];root.querySelector('#ncW').innerHTML=opts.map(([k,l])=>`<button data-w="${k}" aria-pressed="${wir===k}">${esc(l.split(' /')[0])}</button>`).join('')};
     lab();
     root.querySelector('#ncG').onclick=ev=>{const b=ev.target.closest('[data-g]');if(!b)return;geb=b.dataset.g;root.querySelectorAll('#ncG button').forEach(x=>x.setAttribute('aria-pressed',x===b));lab()};
     root.querySelector('#ncW').onclick=ev=>{const b=ev.target.closest('[data-w]');if(!b)return;wir=b.dataset.w;lab()};
-    root.querySelector('#ncFrom').onchange=ev=>{const f=db.cases.find(c=>c.id===ev.target.value);if(!f)return;geb=f.gebiet||'zivil';wir=f.wir||'';root.querySelector('#ncCourt').value=f.gericht||'';root.querySelector('#ncAz').value=f.az||'';root.querySelector('#ncA').value=f.klName||'';root.querySelector('#ncB').value=f.bkName||'';root.querySelector('#ncC').value=f.bgName||'';root.querySelectorAll('#ncG button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g===geb));lab()};
+    root.querySelector('#ncFrom').onchange=ev=>{const f=db.cases.find(c=>c.id===ev.target.value);if(!f)return;geb=f.gebiet||'zivil';wir=f.wir||'';tm=(f.team||[]).slice();tl();root.querySelector('#ncCourt').value=f.gericht||'';root.querySelector('#ncAz').value=f.az||'';root.querySelector('#ncA').value=f.klName||'';root.querySelector('#ncB').value=f.bkName||'';root.querySelector('#ncC').value=f.bgName||'';root.querySelectorAll('#ncG button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g===geb));lab()};
     root.querySelector('#ncOk').onclick=()=>{
       const f=db.cases.find(c=>c.id===root.querySelector('#ncFrom').value);
       const base=f?JSON.parse(JSON.stringify(f)):{g:{},zeugen:[],kuerzel:''};
       const c=Object.assign(base,{id:uid(),beispiel:false,gebiet:geb,wir,datum:today(),entries:[],gericht:root.querySelector('#ncCourt').value.trim(),az:root.querySelector('#ncAz').value.trim(),klName:root.querySelector('#ncA').value.trim(),bkName:root.querySelector('#ncB').value.trim(),bgName:root.querySelector('#ncC').value.trim()});
       if(!f){c.typ=geb==='vergabe'?'muendl':geb==='arbeit'?'kammer':'haupt';c.gform='vors'}
+      c.team=tm.slice();db.set.lastTeam=tm.slice();
       db.cases=db.cases.filter(x=>!x.beispiel);db.cases.unshift(c);db.cur=c.id;
       if(root.querySelector('#ncNow').checked)c.entries.push({id:uid(),t:now(),ts:Date.now(),kind:'ev',ev:'aufruf',d:{}});
       st.role='G';st.act='erkl';save();closeSheet();go('cap');toast('Verhandlung angelegt');
@@ -486,6 +495,10 @@ function renderAkte(){
   ${QS.length?`<div class="qlist">${QS.map(q=>`<div class="qi${q.done?' done':''}"><span>${q.done?'✓ ':''}${esc(q.t)}</span><button class="tx" data-qdel="${q.id}" aria-label="Entfernen">✕</button></div>`).join('')}</div>`:''}
   <div class="in-row" style="margin-top:8px"><input class="inp" id="qNew" placeholder="Eigenes Thema oder Frage …" enterkeyhint="done"><button class="btn" id="qAdd">Hinzufügen</button></div>
   ${sugQ.length?`<p class="small" style="margin:12px 0 6px">Typische Themen${V?' vor der Vergabekammer':''} – antippen zum Übernehmen:</p><div class="chips">${sugQ.map(t=>`<button class="chipq" data-qsug="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div>`:''}</div>`;
+  const on=c.team||[];
+  h+=`<div class="card span2"><h2>Unser Team</h2><p class="small" style="margin:2px 0 10px">Wer ist heute dabei? Die Gewählten erscheinen in der Verhandlung als eigene Sprechertasten${c.wir?'':' – wähle dafür unten bei „Wir vertreten“ eure Seite'}. Am Zeilenanfang wechselt auch <b>JA</b> oder <b>ja:</b> den Sprecher.</p>
+  <div class="chips">${TEAM.map(t=>`<button class="chipt" data-tt="${esc(t.k)}" aria-pressed="${on.includes(t.k)}"><b>${esc(t.k)}</b> ${esc(tFirst(t))}</button>`).join('')}</div>
+  <details style="margin-top:12px"><summary class="small">Team bearbeiten (gilt für alle Verhandlungen)</summary><div class="tgrid">${TEAM.map((t,i)=>`<div class="trow"><input class="inp" data-tk="${i}" data-tf="k" value="${esc(t.k)}" placeholder="Kürzel" style="width:76px"><input class="inp" data-tk="${i}" data-tf="n" value="${esc(t.n)}" placeholder="Name, z. B. Dr. Jonas Albrecht"><select data-tk="${i}" data-tf="g"><option value="m"${t.g!=='w'?' selected':''}>Rechtsanwalt</option><option value="w"${t.g==='w'?' selected':''}>Rechtsanwältin</option></select><button class="tx" data-tdel="${i}" aria-label="Entfernen">✕</button></div>`).join('')}</div><button class="btn" data-tnew="1" style="margin-top:8px">+ Person</button><p class="small" style="margin-top:8px">Im Protokoll steht z. B. „${esc(TEAM[0]?tName(TEAM[0]):'Rechtsanwalt …')} erklärt …“. Steht vor dem Namen schon ein Titel wie „Referendar“, wird er so übernommen.</p></details></div>`;
   h+=`<div class="card span2"><h2>Verfahren</h2><div class="seg" style="margin:10px 0 14px">${[['zivil','Zivilrecht'],['vergabe','Vergaberecht'],['arbeit','Arbeitsrecht']].map(([k,l])=>`<button data-gebiet="${k}" aria-pressed="${(c.gebiet||'zivil')===k}">${l}</button>`).join('')}</div>
   <div class="fgrid">${fld(c,'gericht',V?'Vergabekammer / Vergabesenat':'Gericht','text',V?'z. B. Vergabekammer Rheinland':'z. B. Landgericht Köln')}${fld(c,'az','Aktenzeichen')}${fld(c,'datum','Datum','date')}${fld(c,'saal','Saal / Raum')}${sel('typ','Art des Termins',typ)}${V?fld(c,'gegenstand','Vergabeverfahren / Auftrag','text','z. B. Los 2 Unterhaltsreinigung'):''}${fld(c,'besetzung','Besetzung','text','z. B. Vorsitzende Richterin am LG Dr. Hahn')}${sel('gform','Gericht im Text als',[['vors','die/der Vorsitzende'],['gericht','das Gericht'],['kammer','die Kammer']])}</div>${c.gform==='vors'||!c.gform?gsel(c,'G','Vorsitz im Text'):''}</div>`;
   h+=`<div class="card"><h2>${esc(sa)}</h2><div class="fgrid" style="margin-top:10px">${fld(c,'klName','Name / Firma')}</div>${gsel(c,'KL')}<div class="fgrid" style="margin-top:10px">${fld(c,'kvName','Vertretung','text','z. B. Rechtsanwältin Dr. Kraus')}</div>${gsel(c,'KV')}${!V?chk(c,'klDa','persönlich anwesend'):''}<div class="fgrid" style="margin-top:6px">${fld(c,'klPers','Außerdem anwesend','text','z. B. der Geschäftsführer Herr X')}</div></div>`;
@@ -534,6 +547,10 @@ document.addEventListener('click',ev=>{
   if(d.post){st.post=d.post;go('post');return}
   if(d.more){sheetWho();return}
   if(d.qs){sheetQs();return}
+  if(d.tadd){c.team=[...(c.team||[]),d.tadd];db.set.lastTeam=c.team.slice();st.role='W:'+d.tadd;st.auto=false;save();closeSheet();renderCap();$('#inp').focus();return}
+  if(d.tt){const k=d.tt,on=c.team||[];c.team=on.includes(k)?on.filter(x=>x!==k):[...on,k];db.set.lastTeam=c.team.slice();save();renderAkte();return}
+  if(d.tdel!=null){TEAM.splice(+d.tdel,1);save();renderAkte();return}
+  if(d.tnew){TEAM.push({k:'',n:'',g:'m'});save();renderAkte();const ins=$$('#akte [data-tk][data-tf=k]');ins[ins.length-1].focus();return}
   if(d.qpick!=null){st.q=d.qpick||null;closeSheet();renderCap();$('#inp').focus();return}
   if(d.qoff){st.q=null;renderComposer();return}
   if(d.qdel){c.qs=(c.qs||[]).filter(q=>q.id!==d.qdel);save();renderAkte();return}
@@ -585,6 +602,7 @@ const akte=$('#akte');
 akte.addEventListener('input',e=>{const t=e.target,c=C();
   if(t.dataset.k){setF(c,t.dataset.k,t.type==='checkbox'?t.checked:t.value);c.beispiel=false;save();renderBar();return}
   if(t.dataset.z!=null){c.zeugen[+t.dataset.z][t.dataset.zk]=t.value;save();return}
+  if(t.dataset.tk!=null){const tt=TEAM[+t.dataset.tk],f=t.dataset.tf;if(f==='k'){const old=tt.k;tt.k=t.value.trim();for(const cc of db.cases)if(cc.team)cc.team=cc.team.map(x=>x===old?tt.k:x)}else tt[f]=t.value;save();return}
   if(t.dataset.set){db.set[t.dataset.set]=t.checked;save()}});
 akte.addEventListener('keydown',e=>{if(e.target.id==='qNew'&&e.key==='Enter'){e.preventDefault();if(e.target.value.trim()){addQ(C(),e.target.value);save();renderAkte();$('#qNew').focus()}}});
 akte.addEventListener('change',e=>{const k=e.target.dataset.k||'';if(k.startsWith('g.')||k==='gform'||e.target.dataset.zk==='g'||k.endsWith('Name'))renderAkte()});

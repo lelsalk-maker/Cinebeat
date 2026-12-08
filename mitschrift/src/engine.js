@@ -21,9 +21,10 @@ function inferG(role,c){
   return genderOfName(src)||(isV(c)&&/^(KL|BK|BG)$/.test(role)?'w':'m');
 }
 const RC={G:'#5b5bd6',KV:'#0d8a66',KL:'#34b48d',BV:'#d0601f',BK:'#e8975a',BGV:'#a03cbe',BG:'#c784dc',SV:'#64748b',P:'#4b5563',Z:'#0b8fd6',EV:'#9097a1'};
-const roleColor=r=>r&&r[0]==='Z'?RC.Z:(RC[r]||RC.EV);
+const roleColor=r=>r&&r.startsWith('W:')?'#2f5bea':r&&r[0]==='Z'?RC.Z:(RC[r]||RC.EV);
 
 function P(role,c){
+  if(isW(role)){const t=teamOf(role),n=tName(t),w=t.g==='w';return{nom:n,bn:n,bg:n,bd:n,gen:'von '+n,dat:n,acc:n,w,pl:false,pron:w?'sie':'er'}}
   const V=c.gebiet==='vergabe';
   const g=(c.g||{})[role]||inferG(role,c),w=g==='w';
   const mk=(art,bn,bg,bd,ex='')=>({nom:art+' '+bn+ex,bn:bn+ex,bg:bg+ex,bd:bd+ex,w,gen:(w?'der ':'des ')+bg+ex,dat:(w?'der ':'dem ')+bd+ex,acc:(w?'die '+bn:'den '+bd)+ex,pl:false,pron:w?'sie':'er'});
@@ -51,13 +52,23 @@ function P(role,c){
 }
 const isV=c=>c.gebiet==='vergabe';
 const zRoles=c=>(c.zeugen||[]).map((_,i)=>'Z'+(i+1));
-const roles=c=>isV(c)?['G','KV','BV','BGV','KL','BK','BG',...zRoles(c),'SV','P']:['G','KV','BV','KL','BK',...zRoles(c),'SV','P'];
+const roles0=c=>isV(c)?['G','KV','BV','BGV','KL','BK','BG',...zRoles(c),'SV','P']:['G','KV','BV','KL','BK',...zRoles(c),'SV','P'];
 const LBL={KV:'KV',BV:'BV',SV:'SV',P:'Parteien'},LBLV={KV:'ASt-V',BV:'AG-V',BGV:'BGl-V',KL:'ASt',BK:'AG',BG:'BGl',SV:'SV',P:'Beteiligte'};
-const roleLabel=(r,c)=>{if(r[0]==='Z')return(((c.zeugen||[])[+r.slice(1)-1]||{}).name||('Zeuge '+r.slice(1))).split(' ').pop();
+const roles=c=>{const r=roles0(c),on=teamOn(c);if(c.wir&&on.length){const i=r.indexOf({KL:'KV',BK:'BV',BG:'BGV'}[c.wir]);if(i>=0)r.splice(i,1,...on.map(k=>'W:'+k))}return r};
+const roleLabel=(r,c)=>{if(isW(r))return teamOf(r).k;if(r[0]==='Z')return(((c.zeugen||[])[+r.slice(1)-1]||{}).name||('Zeuge '+r.slice(1))).split(' ').pop();
   if(r==='G')return c.gform==='kammer'?'Kammer':isV(c)?'Vorsitz':'Gericht';
   if(isV(c))return LBLV[r];
   if(r==='KL')return P('KL',c).w?'Klägerin':'Kläger';if(r==='BK')return P('BK',c).w?'Beklagte':'Beklagter';return LBL[r]};
 const partyOf={KV:'KL',BV:'BK',BGV:'BG'};
+/* Eigenes Team: Sprecher „W:JA“ usw. – Liste kommt aus den Einstellungen */
+let TEAM=[];
+const isW=r=>typeof r==='string'&&r.startsWith('W:');
+const teamOf=r=>TEAM.find(t=>'W:'+t.k===r)||{k:String(r).slice(2),n:String(r).slice(2),g:'m'};
+const TITLE_RE=/^(RA\b|RAin\b|Rechtsanw|Dr\.|Prof|Herr\b|Frau\b|Ref|Wiss|Syndikus)/;
+const tName=t=>TITLE_RE.test(t.n||'')?t.n:(t.g==='w'?'Rechtsanwältin ':'Rechtsanwalt ')+(t.n||t.k);
+const tFirst=t=>(t.n||t.k).replace(/^(RA|RAin|Rechtsanwalt|Rechtsanwältin|Dr\.|Prof\.|Herr|Frau)\s+/g,'').split(' ')[0];
+const pOf=(r,c)=>isW(r)?c.wir:partyOf[r];
+const teamOn=c=>(c.team||[]).filter(k=>TEAM.some(t=>t.k===k));
 
 /* ---------- Kürzel ---------- */
 const K_COMMON=[['str.','streitig'],['Fdg','Forderung'],['Fdg.','Forderung'],['Werklohnfdg','Werklohnforderung'],['Mgl.','Mängel'],['unvollst.','unvollständig'],['mglw.','möglicherweise'],['wg.','wegen'],['Nachw.','Nachweis'],['Ang.','Angebot'],['LV','Leistungsverzeichnis'],['Vorabinfo','Vorabinformation'],['SS','Schriftsatz'],['v.','vom'],['d.A.','d. A.'],['Anl.','Anlage'],['unstr.','unstreitig'],['bestr.','bestritten'],['Vortr.','Vortrag'],['Beh.','Behauptung'],['Bew.','Beweis'],['BA','Beweisaufnahme'],['GA','Gutachten'],['Zg.','Zeuge'],['Zgn.','Zeugin'],['ggf.','gegebenenfalls'],['bzgl.','bezüglich'],['wg.','wegen'],['zw.','zwischen'],['u.','und'],['GF','Geschäftsführung'],['T€','Tsd. €'],['=>','daher'],['->','daraufhin']];
@@ -69,7 +80,7 @@ const K={
 };
 const builtin=c=>[...(K[c.gebiet]||K.zivil),...K_COMMON];
 const FIN=new Set('ist sind war waren hat haben hatte hatten habe wird werden wurde wurden kann können konnte konnten muss müssen musste mussten soll sollen sollte sollten will wollen wollte darf dürfen durfte dürfte könnte müsste möchte möchten sei seien gibt gab liegt lag liegen lagen geht ging kam kommt weiß wusste hätte wäre steht stand stehen fehlt fehlen fehlte gilt galt reicht reichte läuft lief trifft traf stimmt passt bestand besteht erfolgte erhielt erhielten zahlte zahlten lieferte rügte rügten sagte sagten bestätigte schickte sandte nahm bekam fand ließ wollten konnten mussten durften sollten gehört gehörte verlangt verlangte fordert forderte'.split(' '));
-const KONJ={lagen:'lägen',lag:'liege',gab:'gebe',kam:'komme',wusste:'wisse',ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
+const KONJ={lagen:['hätten','gelegen'],lag:['habe','gelegen'],gab:['habe','gegeben'],kam:['sei','gekommen'],kamen:['seien','gekommen'],wusste:['habe','gewusst'],ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
 const DAT_P=new Set('mit von bei nach zu aus seit gegenüber gemäß laut entgegen'.split(' ')),ACC_P=new Set('für gegen durch ohne um wider'.split(' '));
 const ARTS={des:'bg',dem:'bd',den:'bd',der:'w',die:'bn'};
 function userK(c){return(c.kuerzel||'').split('\n').map(l=>l.split('=')).filter(a=>a.length>1&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join('=').trim()])}
@@ -107,7 +118,9 @@ function indirect(x,p){
       else if(p.pl&&lo==='wir')b='sie';else if(p.pl&&/^unser/.test(lo))b='ihr'+lo.slice(5);
       else if(KONJ[lo]&&(ti===0||!/^[A-ZÄÖÜ]/.test(b))){const k=KONJ[lo];if(Array.isArray(k)){b=k[0];add=k[1]}else b=k}
       return b+pu});
-    if(add){const last=t[t.length-1].replace(/[,.;:!?]+$/,'');if(!/^ge|iert$|en$/.test(last)||t.length<3){const pu=(/[,.;:!?]+$/.exec(t[t.length-1])||[''])[0];t[t.length-1]=last+' '+add+pu}}
+    if(add){const tok=t[t.length-1],date=/\d\.$/.test(tok)||/^\d{1,2}\.\d{1,2}$/.test(tok),last=date?tok.replace(/\.?$/,'.'):tok.replace(/[,.;:!?]+$/,''),pu=date?'':(/[,.;:!?]+$/.exec(tok)||[''])[0];
+      if(/^(bei|vor|an|aus|zu|ein|mit|auf|ab|fest|nach|zurück|dar|her|hin|weg|vorbei|vorher)$/i.test(last)&&t.length>=2)t[t.length-1]=last.toLowerCase()+add+pu;
+      else if(!/^ge|iert$|en$/.test(last)||t.length<3)t[t.length-1]=last+' '+add+pu}
     return t.join(' ')}).join(' ');
 }
 const hasVerb=x=>words(x).some((t,i)=>(i===0||!/^[A-ZÄÖÜ]/.test(t))&&FIN.has(t.toLowerCase().replace(/[,.;:!?]/g,'')));
@@ -185,10 +198,11 @@ const EV_GROUPS=[['ablauf','Ablauf'],['antrag','Anträge & Erklärungen'],['bewe
 const evFor=c=>Object.entries(EV).filter(([k,e])=>!e.m||e.m.includes(c.gebiet||'zivil'));
 const partyRoles=c=>isV(c)?['KL','BK','BG','P']:['KL','BK','P'];
 function anwesend(c){
-  const V=isV(c),a=[],nm={KL:c.kvName,BK:c.bvName,BG:c.bgvName},ps={KL:c.klPers,BK:c.bkDa,BG:c.bgDa};
+  const V=isV(c),a=[],nm={KL:c.kvName,BK:c.bvName,BG:c.bgvName},ps={KL:c.klPers,BK:c.bkDa,BG:c.bgDa},on=teamOn(c),pl={};
+  if(c.wir&&on.length){const ns=on.map(k=>tName(teamOf('W:'+k)));nm[c.wir]=ns.length>1?ns.slice(0,-1).join(', ')+' und '+ns[ns.length-1]:ns[0];pl[c.wir]=ns.length>1}
   for(const r of V?['KL','BK','BG']:['KL','BK']){const p=P(r,c);
     if(r==='BG'&&!c.bgName&&!nm.BG)continue;
-    if(nm[r])a.push(`Für ${p.acc} erscheint ${nm[r]}.`);
+    if(nm[r])a.push(`Für ${p.acc} ${pl[r]?'erscheinen':'erscheint'} ${nm[r]}.`);
     if(!V&&r==='KL'&&c.klDa)a.push(`${cap(p.nom)} ist persönlich anwesend.`);
     if(!V&&r==='BK'&&c.bkDaP)a.push(`${cap(p.nom)} ist persönlich anwesend.`);
     if(ps[r])a.push(`Für ${p.acc} ist ${ps[r]} anwesend.`);
@@ -206,7 +220,8 @@ function pseudoMap(c){
   add(c.bgName,'[BEIGELADENE]',!firm(c.bgName));add(c.gegenstand,'[AUFTRAG]');
   add(c.kvName,V?'[VERTRETUNG ASt]':'[KLÄGERVERTRETUNG]',true);add(c.bvName,V?'[VERTRETUNG AG]':'[BEKLAGTENVERTRETUNG]',true);add(c.bgvName,'[VERTRETUNG BGl]',true);
   add(c.klPers,'[PERSON KLÄGERSEITE]',true);add(c.bkDa,'[PERSON GEGENSEITE]',true);add(c.bgDa,'[PERSON BGl]',true);add(c.az,'[AZ]');add(c.besetzung,'[BESETZUNG]');
-  (c.zeugen||[]).forEach((z,i)=>add(z.name,`[ZEUGE ${i+1}]`,true));add(c.svName,'[SACHVERSTÄNDIGE/R]',true);
+  (c.zeugen||[]).forEach((z,i)=>add(z.name,`[ZEUGE ${i+1}]`,true));
+  TEAM.forEach(t=>{add(tName(t),`[KANZLEI ${t.k}]`,true);if((t.n||'').length>=3)add(t.n,`[KANZLEI ${t.k}]`,true)});add(c.svName,'[SACHVERSTÄNDIGE/R]',true);
   return[...m,...sur].sort((a,b)=>b[0].length-a[0].length);
 }
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');

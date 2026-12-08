@@ -258,6 +258,14 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
 .qi.done span{color:var(--ok)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chipq{min-height:34px;padding:0 12px;border-radius:99px;border:1px dashed var(--line);font-size:13.5px;color:var(--accent);background:var(--surface)}
+
+.chipt{min-height:38px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--surface);font-size:14px;color:var(--mute)}
+.chipt b{color:var(--ink);margin-right:2px}
+.chipt[aria-pressed=true]{background:color-mix(in srgb,#2f5bea 14%,var(--surface));border-color:#2f5bea;color:var(--ink)}
+.tgrid{display:grid;gap:6px;margin-top:10px}
+.trow{display:flex;gap:6px;align-items:center}
+.trow .inp{min-width:0;flex:1}
+.trow select{flex:0 0 auto;max-width:42%}
 </style>
 <header class="bar">
   <div class="bar-in gut">
@@ -385,9 +393,10 @@ function inferG(role,c){
   return genderOfName(src)||(isV(c)&&/^(KL|BK|BG)$/.test(role)?'w':'m');
 }
 const RC={G:'#5b5bd6',KV:'#0d8a66',KL:'#34b48d',BV:'#d0601f',BK:'#e8975a',BGV:'#a03cbe',BG:'#c784dc',SV:'#64748b',P:'#4b5563',Z:'#0b8fd6',EV:'#9097a1'};
-const roleColor=r=>r&&r[0]==='Z'?RC.Z:(RC[r]||RC.EV);
+const roleColor=r=>r&&r.startsWith('W:')?'#2f5bea':r&&r[0]==='Z'?RC.Z:(RC[r]||RC.EV);
 
 function P(role,c){
+  if(isW(role)){const t=teamOf(role),n=tName(t),w=t.g==='w';return{nom:n,bn:n,bg:n,bd:n,gen:'von '+n,dat:n,acc:n,w,pl:false,pron:w?'sie':'er'}}
   const V=c.gebiet==='vergabe';
   const g=(c.g||{})[role]||inferG(role,c),w=g==='w';
   const mk=(art,bn,bg,bd,ex='')=>({nom:art+' '+bn+ex,bn:bn+ex,bg:bg+ex,bd:bd+ex,w,gen:(w?'der ':'des ')+bg+ex,dat:(w?'der ':'dem ')+bd+ex,acc:(w?'die '+bn:'den '+bd)+ex,pl:false,pron:w?'sie':'er'});
@@ -415,13 +424,23 @@ function P(role,c){
 }
 const isV=c=>c.gebiet==='vergabe';
 const zRoles=c=>(c.zeugen||[]).map((_,i)=>'Z'+(i+1));
-const roles=c=>isV(c)?['G','KV','BV','BGV','KL','BK','BG',...zRoles(c),'SV','P']:['G','KV','BV','KL','BK',...zRoles(c),'SV','P'];
+const roles0=c=>isV(c)?['G','KV','BV','BGV','KL','BK','BG',...zRoles(c),'SV','P']:['G','KV','BV','KL','BK',...zRoles(c),'SV','P'];
 const LBL={KV:'KV',BV:'BV',SV:'SV',P:'Parteien'},LBLV={KV:'ASt-V',BV:'AG-V',BGV:'BGl-V',KL:'ASt',BK:'AG',BG:'BGl',SV:'SV',P:'Beteiligte'};
-const roleLabel=(r,c)=>{if(r[0]==='Z')return(((c.zeugen||[])[+r.slice(1)-1]||{}).name||('Zeuge '+r.slice(1))).split(' ').pop();
+const roles=c=>{const r=roles0(c),on=teamOn(c);if(c.wir&&on.length){const i=r.indexOf({KL:'KV',BK:'BV',BG:'BGV'}[c.wir]);if(i>=0)r.splice(i,1,...on.map(k=>'W:'+k))}return r};
+const roleLabel=(r,c)=>{if(isW(r))return teamOf(r).k;if(r[0]==='Z')return(((c.zeugen||[])[+r.slice(1)-1]||{}).name||('Zeuge '+r.slice(1))).split(' ').pop();
   if(r==='G')return c.gform==='kammer'?'Kammer':isV(c)?'Vorsitz':'Gericht';
   if(isV(c))return LBLV[r];
   if(r==='KL')return P('KL',c).w?'Klägerin':'Kläger';if(r==='BK')return P('BK',c).w?'Beklagte':'Beklagter';return LBL[r]};
 const partyOf={KV:'KL',BV:'BK',BGV:'BG'};
+/* Eigenes Team: Sprecher „W:JA“ usw. – Liste kommt aus den Einstellungen */
+let TEAM=[];
+const isW=r=>typeof r==='string'&&r.startsWith('W:');
+const teamOf=r=>TEAM.find(t=>'W:'+t.k===r)||{k:String(r).slice(2),n:String(r).slice(2),g:'m'};
+const TITLE_RE=/^(RA\b|RAin\b|Rechtsanw|Dr\.|Prof|Herr\b|Frau\b|Ref|Wiss|Syndikus)/;
+const tName=t=>TITLE_RE.test(t.n||'')?t.n:(t.g==='w'?'Rechtsanwältin ':'Rechtsanwalt ')+(t.n||t.k);
+const tFirst=t=>(t.n||t.k).replace(/^(RA|RAin|Rechtsanwalt|Rechtsanwältin|Dr\.|Prof\.|Herr|Frau)\s+/g,'').split(' ')[0];
+const pOf=(r,c)=>isW(r)?c.wir:partyOf[r];
+const teamOn=c=>(c.team||[]).filter(k=>TEAM.some(t=>t.k===k));
 
 /* ---------- Kürzel ---------- */
 const K_COMMON=[['str.','streitig'],['Fdg','Forderung'],['Fdg.','Forderung'],['Werklohnfdg','Werklohnforderung'],['Mgl.','Mängel'],['unvollst.','unvollständig'],['mglw.','möglicherweise'],['wg.','wegen'],['Nachw.','Nachweis'],['Ang.','Angebot'],['LV','Leistungsverzeichnis'],['Vorabinfo','Vorabinformation'],['SS','Schriftsatz'],['v.','vom'],['d.A.','d. A.'],['Anl.','Anlage'],['unstr.','unstreitig'],['bestr.','bestritten'],['Vortr.','Vortrag'],['Beh.','Behauptung'],['Bew.','Beweis'],['BA','Beweisaufnahme'],['GA','Gutachten'],['Zg.','Zeuge'],['Zgn.','Zeugin'],['ggf.','gegebenenfalls'],['bzgl.','bezüglich'],['wg.','wegen'],['zw.','zwischen'],['u.','und'],['GF','Geschäftsführung'],['T€','Tsd. €'],['=>','daher'],['->','daraufhin']];
@@ -433,7 +452,7 @@ const K={
 };
 const builtin=c=>[...(K[c.gebiet]||K.zivil),...K_COMMON];
 const FIN=new Set('ist sind war waren hat haben hatte hatten habe wird werden wurde wurden kann können konnte konnten muss müssen musste mussten soll sollen sollte sollten will wollen wollte darf dürfen durfte dürfte könnte müsste möchte möchten sei seien gibt gab liegt lag liegen lagen geht ging kam kommt weiß wusste hätte wäre steht stand stehen fehlt fehlen fehlte gilt galt reicht reichte läuft lief trifft traf stimmt passt bestand besteht erfolgte erhielt erhielten zahlte zahlten lieferte rügte rügten sagte sagten bestätigte schickte sandte nahm bekam fand ließ wollten konnten mussten durften sollten gehört gehörte verlangt verlangte fordert forderte'.split(' '));
-const KONJ={lagen:'lägen',lag:'liege',gab:'gebe',kam:'komme',wusste:'wisse',ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
+const KONJ={lagen:['hätten','gelegen'],lag:['habe','gelegen'],gab:['habe','gegeben'],kam:['sei','gekommen'],kamen:['seien','gekommen'],wusste:['habe','gewusst'],ist:'sei',sind:'seien',bin:'sei',hat:'habe',haben:'hätten',kann:'könne',will:'wolle',muss:'müsse',soll:'solle',weiß:'wisse',wird:'werde',darf:'dürfe',war:['sei','gewesen'],waren:['seien','gewesen'],hatte:['habe','gehabt'],hatten:['hätten','gehabt'],wusste:['habe','gewusst']};
 const DAT_P=new Set('mit von bei nach zu aus seit gegenüber gemäß laut entgegen'.split(' ')),ACC_P=new Set('für gegen durch ohne um wider'.split(' '));
 const ARTS={des:'bg',dem:'bd',den:'bd',der:'w',die:'bn'};
 function userK(c){return(c.kuerzel||'').split('\n').map(l=>l.split('=')).filter(a=>a.length>1&&a[0].trim()).map(a=>[a[0].trim(),a.slice(1).join('=').trim()])}
@@ -471,7 +490,9 @@ function indirect(x,p){
       else if(p.pl&&lo==='wir')b='sie';else if(p.pl&&/^unser/.test(lo))b='ihr'+lo.slice(5);
       else if(KONJ[lo]&&(ti===0||!/^[A-ZÄÖÜ]/.test(b))){const k=KONJ[lo];if(Array.isArray(k)){b=k[0];add=k[1]}else b=k}
       return b+pu});
-    if(add){const last=t[t.length-1].replace(/[,.;:!?]+$/,'');if(!/^ge|iert$|en$/.test(last)||t.length<3){const pu=(/[,.;:!?]+$/.exec(t[t.length-1])||[''])[0];t[t.length-1]=last+' '+add+pu}}
+    if(add){const tok=t[t.length-1],date=/\d\.$/.test(tok)||/^\d{1,2}\.\d{1,2}$/.test(tok),last=date?tok.replace(/\.?$/,'.'):tok.replace(/[,.;:!?]+$/,''),pu=date?'':(/[,.;:!?]+$/.exec(tok)||[''])[0];
+      if(/^(bei|vor|an|aus|zu|ein|mit|auf|ab|fest|nach|zurück|dar|her|hin|weg|vorbei|vorher)$/i.test(last)&&t.length>=2)t[t.length-1]=last.toLowerCase()+add+pu;
+      else if(!/^ge|iert$|en$/.test(last)||t.length<3)t[t.length-1]=last+' '+add+pu}
     return t.join(' ')}).join(' ');
 }
 const hasVerb=x=>words(x).some((t,i)=>(i===0||!/^[A-ZÄÖÜ]/.test(t))&&FIN.has(t.toLowerCase().replace(/[,.;:!?]/g,'')));
@@ -549,10 +570,11 @@ const EV_GROUPS=[['ablauf','Ablauf'],['antrag','Anträge & Erklärungen'],['bewe
 const evFor=c=>Object.entries(EV).filter(([k,e])=>!e.m||e.m.includes(c.gebiet||'zivil'));
 const partyRoles=c=>isV(c)?['KL','BK','BG','P']:['KL','BK','P'];
 function anwesend(c){
-  const V=isV(c),a=[],nm={KL:c.kvName,BK:c.bvName,BG:c.bgvName},ps={KL:c.klPers,BK:c.bkDa,BG:c.bgDa};
+  const V=isV(c),a=[],nm={KL:c.kvName,BK:c.bvName,BG:c.bgvName},ps={KL:c.klPers,BK:c.bkDa,BG:c.bgDa},on=teamOn(c),pl={};
+  if(c.wir&&on.length){const ns=on.map(k=>tName(teamOf('W:'+k)));nm[c.wir]=ns.length>1?ns.slice(0,-1).join(', ')+' und '+ns[ns.length-1]:ns[0];pl[c.wir]=ns.length>1}
   for(const r of V?['KL','BK','BG']:['KL','BK']){const p=P(r,c);
     if(r==='BG'&&!c.bgName&&!nm.BG)continue;
-    if(nm[r])a.push(`Für ${p.acc} erscheint ${nm[r]}.`);
+    if(nm[r])a.push(`Für ${p.acc} ${pl[r]?'erscheinen':'erscheint'} ${nm[r]}.`);
     if(!V&&r==='KL'&&c.klDa)a.push(`${cap(p.nom)} ist persönlich anwesend.`);
     if(!V&&r==='BK'&&c.bkDaP)a.push(`${cap(p.nom)} ist persönlich anwesend.`);
     if(ps[r])a.push(`Für ${p.acc} ist ${ps[r]} anwesend.`);
@@ -570,7 +592,8 @@ function pseudoMap(c){
   add(c.bgName,'[BEIGELADENE]',!firm(c.bgName));add(c.gegenstand,'[AUFTRAG]');
   add(c.kvName,V?'[VERTRETUNG ASt]':'[KLÄGERVERTRETUNG]',true);add(c.bvName,V?'[VERTRETUNG AG]':'[BEKLAGTENVERTRETUNG]',true);add(c.bgvName,'[VERTRETUNG BGl]',true);
   add(c.klPers,'[PERSON KLÄGERSEITE]',true);add(c.bkDa,'[PERSON GEGENSEITE]',true);add(c.bgDa,'[PERSON BGl]',true);add(c.az,'[AZ]');add(c.besetzung,'[BESETZUNG]');
-  (c.zeugen||[]).forEach((z,i)=>add(z.name,`[ZEUGE ${i+1}]`,true));add(c.svName,'[SACHVERSTÄNDIGE/R]',true);
+  (c.zeugen||[]).forEach((z,i)=>add(z.name,`[ZEUGE ${i+1}]`,true));
+  TEAM.forEach(t=>{add(tName(t),`[KANZLEI ${t.k}]`,true);if((t.n||'').length>=3)add(t.n,`[KANZLEI ${t.k}]`,true)});add(c.svName,'[SACHVERSTÄNDIGE/R]',true);
   return[...m,...sur].sort((a,b)=>b[0].length-a[0].length);
 }
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -609,7 +632,8 @@ const IC={
 const KEY='vmitschrift-v1',APP_URL='https://lelsalk-maker.github.io/Cinebeat/mitschrift/';
 let db={cases:[],cur:null,set:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.cases)&&s.cases.length)db=s}catch(e){}
-db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true,summary:true},db.set||{});
+db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true,summary:true,team:[{k:'JA',n:'Jonas',g:'m'},{k:'JS',n:'Julius',g:'m'},{k:'AdM',n:'Antonio',g:'m'},{k:'JD',n:'Julia',g:'w'},{k:'LE',n:'Luca',g:'m'}],lastTeam:[]},db.set||{});
+TEAM=db.set.team;
 function samples(){
   const V={id:uid(),beispiel:true,gebiet:'vergabe',wir:'KL',gericht:'Vergabekammer Musterland',az:'VK 2-45/26',datum:today(),typ:'muendl',saal:'Sitzungssaal 3',gegenstand:'Unterhaltsreinigung Schulgebäude, Los 2 (EU-weites offenes Verfahren)',besetzung:'Vorsitzende Dr. Roth, hauptamtliche Beisitzerin Beck, ehrenamtlicher Beisitzer Kühn',gform:'vors',
     klName:'Hanse Gebäudedienste GmbH',kvName:'Rechtsanwältin Dr. Meyer',klPers:'der Geschäftsführer Herr Asmus',bkName:'Stadt Musterstadt',bvName:'Rechtsanwalt Vogt',bkDa:'Frau Lind von der Zentralen Vergabestelle',bgName:'Clean & Care Service GmbH',bgvName:'Rechtsanwältin Schulz',
@@ -719,7 +743,10 @@ function scrollEnd(){requestAnimationFrame(()=>{const t=$('#timeline');const las
 const AL={astv:'KV',agv:'BV',bglv:'BGV',ast:'KL',ag:'BK',bgl:'BG',vk:'G'};
 function parseInput(){
   let x=$('#inp').value,role=st.role,act=st.act,imp=false;const c=C();
-  const m=/^(astv|agv|bglv|ast|ag|bgl|vk|g|kv|bv|kl|bk|sv|p|z\d)[:\s]\s*/i.exec(x);
+  let tm=TEAM.length?new RegExp('^('+TEAM.map(t=>reEsc(t.k)).join('|')+')(:\\s*|\\s+)').exec(x):null;
+  if(!tm){const m2=/^([A-Za-z]{2,4}):\s*/.exec(x);const t=m2&&TEAM.find(t=>t.k.toLowerCase()===m2[1].toLowerCase());if(t)tm=[m2[0],t.k]}
+  if(tm){role='W:'+tm[1];x=x.slice(tm[0].length)}
+  const m=tm?null:/^(astv|agv|bglv|ast|ag|bgl|vk|g|kv|bv|kl|bk|sv|p|z\d)[:\s]\s*/i.exec(x);
   if(m){const lo=m[1].toLowerCase(),r=(isV(c)&&AL[lo])||lo.toUpperCase();if(roles(c).includes(r)){role=r;x=x.slice(m[0].length)}}
   const a=/^(bestr|antr|hinw|vgl|n|einr|unstr|zust|abl|besch)[:]\s*/i.exec(x);
   if(a){act={n:'notiz'}[a[1].toLowerCase()]||a[1].toLowerCase();x=x.slice(a[0].length)}
@@ -754,7 +781,7 @@ function renderComposer(){
   if(ACTS[st.act].only&&ACTS[st.act].only!==st.role)st.act='erkl';
   const pri=primaryRoles(c),inPri=pri.includes(st.role);
   const btn=(r,extra='')=>`<button class="wb${st.auto&&st.role===r?' auto':''}" style="--c:${roleColor(r)}" data-role="${r}" aria-pressed="${st.role===r}" title="${esc(cap(P(r,c).nom))}"><b>${esc(roleLabel(r,c))}</b><small>${roleSub(r,c)}</small>${extra}</button>`;
-  $('#who').style.gridTemplateColumns=`repeat(${pri.length+1},minmax(0,1fr))`;
+  const nb=pri.length+1;$('#who').style.gridTemplateColumns=`repeat(${nb<=6?nb:Math.ceil(nb/2)},minmax(0,1fr))`;
   $('#who').innerHTML=pri.map(r=>btn(r)).join('')+(inPri?'<button class="wb more" data-more="1"><b>Weitere</b><small>Partei, SV</small></button>':btn(st.role).replace('data-role=','data-more="1" data-r='));
   $('#acts').innerHTML=Object.entries(ACTS).filter(([k,a])=>!a.only||a.only===st.role).map(([k,a])=>`<button class="pill act" data-act="${k}" aria-pressed="${st.act===k}">${a.l}</button>`).join('');
   $('#inp').placeholder=cap(P(st.role,c).nom)+' …';
@@ -762,14 +789,14 @@ function renderComposer(){
   preview();
 }
 /* Feste Sprechertasten: Gericht, beide Vertreter, ggf. Beigeladene, aktueller Zeuge – Rest unter „Weitere“ */
-function primaryRoles(c){const V=isV(c),out=['G','KV','BV'];if(V&&c.bgName)out.push('BGV');
+function primaryRoles(c){const V=isV(c),R=roles(c),out=['G',...R.filter(isW),...['KV','BV'].filter(r=>R.includes(r))];if(V&&c.bgName&&R.includes('BGV'))out.push('BGV');
   const zs=zRoles(c);if(zs.length){const last=[...c.entries].reverse().find(e=>e.role&&e.role[0]==='Z'||e.ev==='belehr');let z=last?(last.role&&last.role[0]==='Z'?last.role:(last.d||{}).z):null;if(!zs.includes(z))z=zs[zs.length-1];out.push(z)}
   return out}
-function roleSub(r,c){const V=isV(c);if(c.wir&&(partyOf[r]===c.wir||r===c.wir))return'<i>wir</i>';const wir='';
+function roleSub(r,c){const V=isV(c);if(isW(r))return`<i>${esc(tFirst(teamOf(r)))}</i>`;if(c.wir&&(partyOf[r]===c.wir||r===c.wir))return'<i>wir</i>';const wir='';
   if(r==='G')return V?'Kammer':'Vorsitz';if(r[0]==='Z')return(P(r,c).w?'Zeugin':'Zeuge');
   return({KV:V?'Antragst.':'Kläger',BV:V?'Antragsg.':'Beklagter',BGV:'Beigel.',KL:V?'Partei':'Partei',BK:'Partei',BG:'Partei',SV:'Gutachten',P:'gemeinsam'}[r]||'')+wir}
 function sheetWho(){const c=C(),pri=primaryRoles(c);
-  openSheet(sh('Wer spricht?','Selten Gebrauchte – die wichtigsten liegen fest unten.')+`<div class="evgrid">${roles(c).filter(r=>!pri.includes(r)).map(r=>`<button class="evb" data-role="${r}"><b>${esc(roleLabel(r,c))}</b> <span class="muted">${esc(cap(P(r,c).nom))}</span></button>`).join('')}<button class="evb sug" data-addz="1">+ Zeuge hinzufügen</button></div><h3>Befragung starten</h3><p class="small" style="margin:0 0 8px">Danach wechselt die App selbst: Frage → Antwort → nächste Frage.</p><div class="evgrid">${roles(c).filter(r=>r!=='G'&&r!=='P'&&!/V$/.test(r)).map(r=>`<button class="evb" data-vstart="${r}">${esc(cap(P(r,c).acc))} befragen</button>`).join('')}</div>`)}
+  openSheet(sh('Wer spricht?','Selten Gebrauchte – die wichtigsten liegen fest unten.')+`<div class="evgrid">${roles(c).filter(r=>!pri.includes(r)).map(r=>`<button class="evb" data-role="${r}"><b>${esc(roleLabel(r,c))}</b> <span class="muted">${esc(cap(P(r,c).nom))}</span></button>`).join('')}<button class="evb sug" data-addz="1">+ Zeuge hinzufügen</button></div>${c.wir&&TEAM.some(t=>!(c.team||[]).includes(t.k))?`<h3>Von uns dazuholen</h3><div class="evgrid">${TEAM.filter(t=>!(c.team||[]).includes(t.k)).map(t=>`<button class="evb" data-tadd="${esc(t.k)}"><b>${esc(t.k)}</b> <span class="muted">${esc(tName(t))}</span></button>`).join('')}</div>`:''}<h3>Befragung starten</h3><p class="small" style="margin:0 0 8px">Danach wechselt die App selbst: Frage → Antwort → nächste Frage.</p><div class="evgrid">${roles(c).filter(r=>r!=='G'&&r!=='P'&&!/V$/.test(r)&&!isW(r)).map(r=>`<button class="evb" data-vstart="${r}">${esc(cap(P(r,c).acc))} befragen</button>`).join('')}</div>`)}
 function autoGrow(){const t=$('#inp');t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight+2)+'px'}
 function autoNext(e,c){
   st.auto=false;if(e.kind!=='say'||e.act==='notiz')return;
@@ -784,6 +811,7 @@ function addEntry(){
   if(!q.note.trim()&&!['zust','abl'].includes(q.act))return;
   const e={id:uid(),t:now(),ts:Date.now(),kind:'say',role:q.role,act:q.act,note:q.note.trim(),imp:q.imp||st.imp,ask:st.ask};
   tagQ(c,e);
+  if(isW(e.role)&&!(c.team||[]).includes(e.role.slice(2)))c.team=[...(c.team||[]),e.role.slice(2)];
   c.entries.push(e);c.beispiel=false;
   $('#inp').value='';autoGrow();st.imp=st.ask=false;st.act='erkl';st.role=q.role;
   autoNext(e,c);save();renderCap();scrollEnd();
@@ -873,21 +901,25 @@ function sheetNewCase(){
     <label class="field" id="ncCL" hidden>Beigeladene<input id="ncC" placeholder="optional"></label>
   </div>
   <h3>Wir vertreten</h3><div class="seg" id="ncW"></div>
+  <h3>Von uns dabei</h3><div class="chips" id="ncT"></div>
   <label class="chk" style="margin-top:10px"><input type="checkbox" id="ncNow" checked> Sitzung beginnt jetzt – Aufruf mit Uhrzeit eintragen</label>
   <button class="btn pri wide" id="ncOk" style="margin-top:8px">Verhandlung anlegen</button>`;
   openSheet(h,root=>{
-    let geb=cur.gebiet||'zivil',wir='';
+    let geb=cur.gebiet||'zivil',wir='',tm=(db.set.lastTeam||[]).filter(k=>TEAM.some(t=>t.k===k));
+    const tl=()=>{root.querySelector('#ncT').innerHTML=TEAM.map(t=>`<button class="chipt" data-k="${esc(t.k)}" aria-pressed="${tm.includes(t.k)}"><b>${esc(t.k)}</b> ${esc(tFirst(t))}</button>`).join('')||'<span class="small">Team unter „Vorbereiten“ anlegen.</span>'};tl();
+    root.querySelector('#ncT').onclick=ev=>{const b=ev.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;tm=tm.includes(k)?tm.filter(x=>x!==k):[...tm,k];tl()};
     const lab=()=>{const [a,b]=SIDE[geb];root.querySelector('#ncAL').firstChild.textContent=a;root.querySelector('#ncBL').firstChild.textContent=b;root.querySelector('#ncCL').hidden=geb!=='vergabe';root.querySelector('#ncCourtL').firstChild.textContent=geb==='vergabe'?'Vergabekammer / Vergabesenat':'Gericht';
       const opts=[['KL',a],['BK',b],...(geb==='vergabe'?[['BG','Beigeladene']]:[]),['','–']];root.querySelector('#ncW').innerHTML=opts.map(([k,l])=>`<button data-w="${k}" aria-pressed="${wir===k}">${esc(l.split(' /')[0])}</button>`).join('')};
     lab();
     root.querySelector('#ncG').onclick=ev=>{const b=ev.target.closest('[data-g]');if(!b)return;geb=b.dataset.g;root.querySelectorAll('#ncG button').forEach(x=>x.setAttribute('aria-pressed',x===b));lab()};
     root.querySelector('#ncW').onclick=ev=>{const b=ev.target.closest('[data-w]');if(!b)return;wir=b.dataset.w;lab()};
-    root.querySelector('#ncFrom').onchange=ev=>{const f=db.cases.find(c=>c.id===ev.target.value);if(!f)return;geb=f.gebiet||'zivil';wir=f.wir||'';root.querySelector('#ncCourt').value=f.gericht||'';root.querySelector('#ncAz').value=f.az||'';root.querySelector('#ncA').value=f.klName||'';root.querySelector('#ncB').value=f.bkName||'';root.querySelector('#ncC').value=f.bgName||'';root.querySelectorAll('#ncG button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g===geb));lab()};
+    root.querySelector('#ncFrom').onchange=ev=>{const f=db.cases.find(c=>c.id===ev.target.value);if(!f)return;geb=f.gebiet||'zivil';wir=f.wir||'';tm=(f.team||[]).slice();tl();root.querySelector('#ncCourt').value=f.gericht||'';root.querySelector('#ncAz').value=f.az||'';root.querySelector('#ncA').value=f.klName||'';root.querySelector('#ncB').value=f.bkName||'';root.querySelector('#ncC').value=f.bgName||'';root.querySelectorAll('#ncG button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.g===geb));lab()};
     root.querySelector('#ncOk').onclick=()=>{
       const f=db.cases.find(c=>c.id===root.querySelector('#ncFrom').value);
       const base=f?JSON.parse(JSON.stringify(f)):{g:{},zeugen:[],kuerzel:''};
       const c=Object.assign(base,{id:uid(),beispiel:false,gebiet:geb,wir,datum:today(),entries:[],gericht:root.querySelector('#ncCourt').value.trim(),az:root.querySelector('#ncAz').value.trim(),klName:root.querySelector('#ncA').value.trim(),bkName:root.querySelector('#ncB').value.trim(),bgName:root.querySelector('#ncC').value.trim()});
       if(!f){c.typ=geb==='vergabe'?'muendl':geb==='arbeit'?'kammer':'haupt';c.gform='vors'}
+      c.team=tm.slice();db.set.lastTeam=tm.slice();
       db.cases=db.cases.filter(x=>!x.beispiel);db.cases.unshift(c);db.cur=c.id;
       if(root.querySelector('#ncNow').checked)c.entries.push({id:uid(),t:now(),ts:Date.now(),kind:'ev',ev:'aufruf',d:{}});
       st.role='G';st.act='erkl';save();closeSheet();go('cap');toast('Verhandlung angelegt');
@@ -1079,6 +1111,10 @@ function renderAkte(){
   ${QS.length?`<div class="qlist">${QS.map(q=>`<div class="qi${q.done?' done':''}"><span>${q.done?'✓ ':''}${esc(q.t)}</span><button class="tx" data-qdel="${q.id}" aria-label="Entfernen">✕</button></div>`).join('')}</div>`:''}
   <div class="in-row" style="margin-top:8px"><input class="inp" id="qNew" placeholder="Eigenes Thema oder Frage …" enterkeyhint="done"><button class="btn" id="qAdd">Hinzufügen</button></div>
   ${sugQ.length?`<p class="small" style="margin:12px 0 6px">Typische Themen${V?' vor der Vergabekammer':''} – antippen zum Übernehmen:</p><div class="chips">${sugQ.map(t=>`<button class="chipq" data-qsug="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div>`:''}</div>`;
+  const on=c.team||[];
+  h+=`<div class="card span2"><h2>Unser Team</h2><p class="small" style="margin:2px 0 10px">Wer ist heute dabei? Die Gewählten erscheinen in der Verhandlung als eigene Sprechertasten${c.wir?'':' – wähle dafür unten bei „Wir vertreten“ eure Seite'}. Am Zeilenanfang wechselt auch <b>JA</b> oder <b>ja:</b> den Sprecher.</p>
+  <div class="chips">${TEAM.map(t=>`<button class="chipt" data-tt="${esc(t.k)}" aria-pressed="${on.includes(t.k)}"><b>${esc(t.k)}</b> ${esc(tFirst(t))}</button>`).join('')}</div>
+  <details style="margin-top:12px"><summary class="small">Team bearbeiten (gilt für alle Verhandlungen)</summary><div class="tgrid">${TEAM.map((t,i)=>`<div class="trow"><input class="inp" data-tk="${i}" data-tf="k" value="${esc(t.k)}" placeholder="Kürzel" style="width:76px"><input class="inp" data-tk="${i}" data-tf="n" value="${esc(t.n)}" placeholder="Name, z. B. Dr. Jonas Albrecht"><select data-tk="${i}" data-tf="g"><option value="m"${t.g!=='w'?' selected':''}>Rechtsanwalt</option><option value="w"${t.g==='w'?' selected':''}>Rechtsanwältin</option></select><button class="tx" data-tdel="${i}" aria-label="Entfernen">✕</button></div>`).join('')}</div><button class="btn" data-tnew="1" style="margin-top:8px">+ Person</button><p class="small" style="margin-top:8px">Im Protokoll steht z. B. „${esc(TEAM[0]?tName(TEAM[0]):'Rechtsanwalt …')} erklärt …“. Steht vor dem Namen schon ein Titel wie „Referendar“, wird er so übernommen.</p></details></div>`;
   h+=`<div class="card span2"><h2>Verfahren</h2><div class="seg" style="margin:10px 0 14px">${[['zivil','Zivilrecht'],['vergabe','Vergaberecht'],['arbeit','Arbeitsrecht']].map(([k,l])=>`<button data-gebiet="${k}" aria-pressed="${(c.gebiet||'zivil')===k}">${l}</button>`).join('')}</div>
   <div class="fgrid">${fld(c,'gericht',V?'Vergabekammer / Vergabesenat':'Gericht','text',V?'z. B. Vergabekammer Rheinland':'z. B. Landgericht Köln')}${fld(c,'az','Aktenzeichen')}${fld(c,'datum','Datum','date')}${fld(c,'saal','Saal / Raum')}${sel('typ','Art des Termins',typ)}${V?fld(c,'gegenstand','Vergabeverfahren / Auftrag','text','z. B. Los 2 Unterhaltsreinigung'):''}${fld(c,'besetzung','Besetzung','text','z. B. Vorsitzende Richterin am LG Dr. Hahn')}${sel('gform','Gericht im Text als',[['vors','die/der Vorsitzende'],['gericht','das Gericht'],['kammer','die Kammer']])}</div>${c.gform==='vors'||!c.gform?gsel(c,'G','Vorsitz im Text'):''}</div>`;
   h+=`<div class="card"><h2>${esc(sa)}</h2><div class="fgrid" style="margin-top:10px">${fld(c,'klName','Name / Firma')}</div>${gsel(c,'KL')}<div class="fgrid" style="margin-top:10px">${fld(c,'kvName','Vertretung','text','z. B. Rechtsanwältin Dr. Kraus')}</div>${gsel(c,'KV')}${!V?chk(c,'klDa','persönlich anwesend'):''}<div class="fgrid" style="margin-top:6px">${fld(c,'klPers','Außerdem anwesend','text','z. B. der Geschäftsführer Herr X')}</div></div>`;
@@ -1127,6 +1163,10 @@ document.addEventListener('click',ev=>{
   if(d.post){st.post=d.post;go('post');return}
   if(d.more){sheetWho();return}
   if(d.qs){sheetQs();return}
+  if(d.tadd){c.team=[...(c.team||[]),d.tadd];db.set.lastTeam=c.team.slice();st.role='W:'+d.tadd;st.auto=false;save();closeSheet();renderCap();$('#inp').focus();return}
+  if(d.tt){const k=d.tt,on=c.team||[];c.team=on.includes(k)?on.filter(x=>x!==k):[...on,k];db.set.lastTeam=c.team.slice();save();renderAkte();return}
+  if(d.tdel!=null){TEAM.splice(+d.tdel,1);save();renderAkte();return}
+  if(d.tnew){TEAM.push({k:'',n:'',g:'m'});save();renderAkte();const ins=$$('#akte [data-tk][data-tf=k]');ins[ins.length-1].focus();return}
   if(d.qpick!=null){st.q=d.qpick||null;closeSheet();renderCap();$('#inp').focus();return}
   if(d.qoff){st.q=null;renderComposer();return}
   if(d.qdel){c.qs=(c.qs||[]).filter(q=>q.id!==d.qdel);save();renderAkte();return}
@@ -1178,6 +1218,7 @@ const akte=$('#akte');
 akte.addEventListener('input',e=>{const t=e.target,c=C();
   if(t.dataset.k){setF(c,t.dataset.k,t.type==='checkbox'?t.checked:t.value);c.beispiel=false;save();renderBar();return}
   if(t.dataset.z!=null){c.zeugen[+t.dataset.z][t.dataset.zk]=t.value;save();return}
+  if(t.dataset.tk!=null){const tt=TEAM[+t.dataset.tk],f=t.dataset.tf;if(f==='k'){const old=tt.k;tt.k=t.value.trim();for(const cc of db.cases)if(cc.team)cc.team=cc.team.map(x=>x===old?tt.k:x)}else tt[f]=t.value;save();return}
   if(t.dataset.set){db.set[t.dataset.set]=t.checked;save()}});
 akte.addEventListener('keydown',e=>{if(e.target.id==='qNew'&&e.key==='Enter'){e.preventDefault();if(e.target.value.trim()){addQ(C(),e.target.value);save();renderAkte();$('#qNew').focus()}}});
 akte.addEventListener('change',e=>{const k=e.target.dataset.k||'';if(k.startsWith('g.')||k==='gform'||e.target.dataset.zk==='g'||k.endsWith('Name'))renderAkte()});

@@ -237,3 +237,11 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
 .qi.done span{color:var(--ok)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chipq{min-height:34px;padding:0 12px;border-radius:99px;border:1px dashed var(--line);font-size:13.5px;color:var(--accent);background:var(--surface)}
+
+.chipt{min-height:38px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--surface);font-size:14px;color:var(--mute)}
+.chipt b{color:var(--ink);margin-right:2px}
+.chipt[aria-pressed=true]{background:color-mix(in srgb,#2f5bea 14%,var(--surface));border-color:#2f5bea;color:var(--ink)}
+.tgrid{display:grid;gap:6px;margin-top:10px}
+.trow{display:flex;gap:6px;align-items:center}
+.trow .inp{min-width:0;flex:1}
+.trow select{flex:0 0 auto;max-width:42%}
