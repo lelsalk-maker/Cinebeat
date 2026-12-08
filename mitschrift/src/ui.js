@@ -1,4 +1,5 @@
 /* Oberfläche: Zustand, Zeitleiste, Pult, Blätter, Protokoll, KI-Paket, Akte */
+const MOB=()=>matchMedia('(max-width:899px),(hover:none) and (pointer:coarse)').matches;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -121,7 +122,7 @@ function renderTimeline(){
   h+=c.entries.map((e,i)=>{let d='';if(e.q&&e.q!==lq&&qn(e.q))d=`<div class="qdiv">Thema: ${esc(qn(e.q))}</div>`;if(e.q)lq=e.q;return d+entHtml(e,c,i)}).join('');
   $('#timeline').innerHTML=h;
 }
-function scrollEnd(){requestAnimationFrame(()=>{const t=$('#timeline');const last=t.lastElementChild;if(innerWidth<900)window.scrollTo(0,document.documentElement.scrollHeight);else if(last&&last.scrollIntoView)last.scrollIntoView({block:'nearest'})})}
+function scrollEnd(){requestAnimationFrame(()=>{const t=$('#timeline');const last=t.lastElementChild;if(MOB())window.scrollTo(0,document.documentElement.scrollHeight);else if(last&&last.scrollIntoView)last.scrollIntoView({block:'nearest'})})}
 
 /* ---------- Pult ---------- */
 const AL={astv:'KV',agv:'BV',bglv:'BGV',ast:'KL',ag:'BK',bgl:'BG',vk:'G'};
@@ -248,7 +249,7 @@ function sheetEvForm(k,d){
     const upd=()=>{const dd=readF(root),p=previewD(C(),dd);root.querySelector('#evPrev').textContent=p.c?def.s(p.d,p.c,now()):def.s(dd,C(),now())};
     root.addEventListener('input',upd);root.addEventListener('change',upd);upd();
     root.querySelector('#evOk').onclick=()=>{const cc=C(),dd=readF(root);applyNewZ(cc,dd);addEv(k,dd);closeSheet()};
-    const first=root.querySelector('[data-f],[data-newz]');if(first&&innerWidth>=900)first.focus();
+    const first=root.querySelector('[data-f],[data-newz]');if(first&&!MOB())first.focus();
   });
 }
 function sheetEdit(id){
@@ -609,7 +610,7 @@ document.addEventListener('keydown',ev=>{
   if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.edit){sheetEdit(ev.target.dataset.edit)}
 });
 $('#caseBtn').onclick=sheetCases;
-$('#ringBtn').onclick=()=>{if(innerWidth>=900&&st.tab==='cap'){$('#checkSide').scrollIntoView({block:'nearest'});return}sheetChecks()};
+$('#ringBtn').onclick=()=>{if(!MOB()&&st.tab==='cap'){$('#checkSide').scrollIntoView({block:'nearest'});return}sheetChecks()};
 $('#evBtn').onclick=sheetEvents;
 $('#send').onclick=()=>{addEntry();$('#inp').focus()};
 $('#kindBtn').onclick=()=>{const a=$('#acts');a.hidden=!a.hidden;$('#kindBtn').setAttribute('aria-expanded',!a.hidden)};
@@ -653,11 +654,11 @@ $('#importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{c
 
 /* ---------- iPhone: Tastatur, Pulthöhe, Netz ---------- */
 const root=document.documentElement,vv=window.visualViewport;
-function vvFix(){const kb=vv&&innerWidth<900?Math.max(0,innerHeight-vv.height-vv.offsetTop):0;root.style.setProperty('--kb',(kb>60?kb:0)+'px')}
+function vvFix(){const kb=vv&&MOB()?Math.max(0,innerHeight-vv.height-vv.offsetTop):0;root.style.setProperty('--kb',(kb>60?kb:0)+'px')}
 if(vv){vv.addEventListener('resize',vvFix);vv.addEventListener('scroll',vvFix)}
 inp.addEventListener('focus',()=>document.body.classList.add('kb'));
 inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)document.body.classList.remove('kb')},120));
-if(window.ResizeObserver)new ResizeObserver(()=>root.style.setProperty('--comp-h',(innerWidth<900?$('#composer').offsetHeight:0)+'px')).observe($('#composer'));
+if(window.ResizeObserver)new ResizeObserver(()=>root.style.setProperty('--comp-h',(MOB()?$('#composer').offsetHeight:0)+'px')).observe($('#composer'));
 const net=()=>{const on=navigator.onLine;$('#net').classList.toggle('off',!on);$('#net').title=on?'Online – trotzdem bleibt alles auf dem Gerät':'Offline – funktioniert weiter'};
 addEventListener('online',net);addEventListener('offline',net);net();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}

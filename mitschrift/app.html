@@ -194,16 +194,16 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
 @keyframes tup{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.sheet,.toast{animation:none}}
 
-/* Telefon */
-@media (max-width:899px){
+/* Telefon und Tablet (Touch): Eingabe unten, wandert mit der Tastatur */
+@media (max-width:899px),(hover:none) and (pointer:coarse){
   :root{--tb:calc(53px + env(safe-area-inset-bottom,0px))}
   .composer{position:fixed;left:0;right:0;bottom:calc(var(--tb) + var(--kb));z-index:25;border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,0,0,.07)}
   body.kb{--tb:0px}
   body.kb .tabbar{display:none}
   .cap-side .card{display:none}
 }
-/* Laptop / Tablet quer */
-@media (min-width:900px){
+/* Laptop mit Maus/Trackpad */
+@media (min-width:900px) and (hover:hover),(min-width:900px) and (pointer:fine){
   .tabbar{display:none}
   .tabs-top{display:flex}
   .case-btn{flex:0 1 auto;max-width:380px}
@@ -253,6 +253,33 @@ textarea.code{width:100%;min-height:200px;border:1px solid var(--line);backgroun
 .plist{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:6px}
 .plist li{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:8px 6px 8px 12px;font-size:14.5px;line-height:1.4}
 .plist li span{flex:1;min-width:0}
+
+/* iPad: großzügig, zentriert, gut mit dem Finger zu treffen */
+@media (min-width:700px) and (hover:none) and (pointer:coarse){
+  :root{--tb:calc(60px + env(safe-area-inset-bottom,0px));--colw:880px}
+  main{max-width:var(--colw);padding-top:22px}
+  .bar-in{max-width:var(--colw)}
+  .composer{padding-left:max(20px,calc((100vw - var(--colw)) / 2 + 20px));padding-right:max(20px,calc((100vw - var(--colw)) / 2 + 20px));gap:10px}
+  .wb{min-height:62px;border-radius:16px}
+  .wb b{font-size:17px}
+  .wb small{font-size:12.5px}
+  .who{gap:8px}
+  #inp{font-size:17px;min-height:50px;border-radius:25px;padding:12px 18px}
+  .round{width:50px;height:50px}
+  .prev{font-size:15.5px}
+  .nx,.kind,.tog{min-height:36px;font-size:14px}
+  .tip{font-size:14px}
+  .ent{padding:16px 18px}
+  .tabbar button{font-size:13px}
+  .sheet-wrap{align-items:center}
+  .sheet{border-radius:22px;max-width:680px;padding-bottom:22px}
+  .grab{display:none}
+  .akte-grid,.ki-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .akte-grid .span2{grid-column:1/-1}
+  .evgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tabbar{padding-left:max(0px,calc((100vw - var(--colw)) / 2));padding-right:max(0px,calc((100vw - var(--colw)) / 2))}
+}
+.sheet-wrap{padding-bottom:var(--kb,0px)}
 </style>
 <header class="bar">
   <div class="bar-in gut">
@@ -658,6 +685,7 @@ function rubrum(r,c){const p=P(r,c);return cap(p.w?p.bn:({BK:'Beklagter',BG:'Bei
 function zuT(t){t=t.trim();if(/^(zu|zum|zur)\s/i.test(t))return t+' ';if(/^(dem|der|den|einem|einer|seinem|ihrem|dessen|deren|diesem|dieser)\s/i.test(t))return 'zu '+t+' ';if(/^beweisaufnahme$/i.test(t))return 'zum Ergebnis der Beweisaufnahme ';if(/^(schriftsatz|hinweis)/i.test(t))return 'zum '+t+' ';return `zum Thema „${t}“ `}
 
 /* Oberfläche: Zustand, Zeitleiste, Pult, Blätter, Protokoll, KI-Paket, Akte */
+const MOB=()=>matchMedia('(max-width:899px),(hover:none) and (pointer:coarse)').matches;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -780,7 +808,7 @@ function renderTimeline(){
   h+=c.entries.map((e,i)=>{let d='';if(e.q&&e.q!==lq&&qn(e.q))d=`<div class="qdiv">Thema: ${esc(qn(e.q))}</div>`;if(e.q)lq=e.q;return d+entHtml(e,c,i)}).join('');
   $('#timeline').innerHTML=h;
 }
-function scrollEnd(){requestAnimationFrame(()=>{const t=$('#timeline');const last=t.lastElementChild;if(innerWidth<900)window.scrollTo(0,document.documentElement.scrollHeight);else if(last&&last.scrollIntoView)last.scrollIntoView({block:'nearest'})})}
+function scrollEnd(){requestAnimationFrame(()=>{const t=$('#timeline');const last=t.lastElementChild;if(MOB())window.scrollTo(0,document.documentElement.scrollHeight);else if(last&&last.scrollIntoView)last.scrollIntoView({block:'nearest'})})}
 
 /* ---------- Pult ---------- */
 const AL={astv:'KV',agv:'BV',bglv:'BGV',ast:'KL',ag:'BK',bgl:'BG',vk:'G'};
@@ -907,7 +935,7 @@ function sheetEvForm(k,d){
     const upd=()=>{const dd=readF(root),p=previewD(C(),dd);root.querySelector('#evPrev').textContent=p.c?def.s(p.d,p.c,now()):def.s(dd,C(),now())};
     root.addEventListener('input',upd);root.addEventListener('change',upd);upd();
     root.querySelector('#evOk').onclick=()=>{const cc=C(),dd=readF(root);applyNewZ(cc,dd);addEv(k,dd);closeSheet()};
-    const first=root.querySelector('[data-f],[data-newz]');if(first&&innerWidth>=900)first.focus();
+    const first=root.querySelector('[data-f],[data-newz]');if(first&&!MOB())first.focus();
   });
 }
 function sheetEdit(id){
@@ -1268,7 +1296,7 @@ document.addEventListener('keydown',ev=>{
   if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.edit){sheetEdit(ev.target.dataset.edit)}
 });
 $('#caseBtn').onclick=sheetCases;
-$('#ringBtn').onclick=()=>{if(innerWidth>=900&&st.tab==='cap'){$('#checkSide').scrollIntoView({block:'nearest'});return}sheetChecks()};
+$('#ringBtn').onclick=()=>{if(!MOB()&&st.tab==='cap'){$('#checkSide').scrollIntoView({block:'nearest'});return}sheetChecks()};
 $('#evBtn').onclick=sheetEvents;
 $('#send').onclick=()=>{addEntry();$('#inp').focus()};
 $('#kindBtn').onclick=()=>{const a=$('#acts');a.hidden=!a.hidden;$('#kindBtn').setAttribute('aria-expanded',!a.hidden)};
@@ -1312,11 +1340,11 @@ $('#importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{c
 
 /* ---------- iPhone: Tastatur, Pulthöhe, Netz ---------- */
 const root=document.documentElement,vv=window.visualViewport;
-function vvFix(){const kb=vv&&innerWidth<900?Math.max(0,innerHeight-vv.height-vv.offsetTop):0;root.style.setProperty('--kb',(kb>60?kb:0)+'px')}
+function vvFix(){const kb=vv&&MOB()?Math.max(0,innerHeight-vv.height-vv.offsetTop):0;root.style.setProperty('--kb',(kb>60?kb:0)+'px')}
 if(vv){vv.addEventListener('resize',vvFix);vv.addEventListener('scroll',vvFix)}
 inp.addEventListener('focus',()=>document.body.classList.add('kb'));
 inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)document.body.classList.remove('kb')},120));
-if(window.ResizeObserver)new ResizeObserver(()=>root.style.setProperty('--comp-h',(innerWidth<900?$('#composer').offsetHeight:0)+'px')).observe($('#composer'));
+if(window.ResizeObserver)new ResizeObserver(()=>root.style.setProperty('--comp-h',(MOB()?$('#composer').offsetHeight:0)+'px')).observe($('#composer'));
 const net=()=>{const on=navigator.onLine;$('#net').classList.toggle('off',!on);$('#net').title=on?'Online – trotzdem bleibt alles auf dem Gerät':'Offline – funktioniert weiter'};
 addEventListener('online',net);addEventListener('offline',net);net();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
