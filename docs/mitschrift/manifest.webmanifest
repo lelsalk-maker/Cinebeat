@@ -1,0 +1,24 @@
+{
+  "name": "Verhandlungsmitschrift",
+  "short_name": "Mitschrift",
+  "lang": "de",
+  "description": "Mitschreiben in der Verhandlung – offline, alles bleibt auf dem Gerät",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f3ef",
+  "theme_color": "#f4f3ef",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
