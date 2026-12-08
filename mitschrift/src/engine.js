@@ -81,6 +81,7 @@ function expand(x,c,role){
     const re=new RegExp('(^|[\\s(„"])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s,.;:!?)“"])','g');
     x=x.replace(re,(m,a)=>a+v);
   }
+  x=x.replace(/^(Kammer|Vergabekammer|VK)\b/,m=>'die '+(m==='VK'?'Vergabekammer':m)).replace(/^Gericht\b/,'das Gericht');
   return x.replace(/((?:^|[^\wäöüÄÖÜß])([\wäöüÄÖÜß]+)\s+)?\{(KL|BK|KV|BV|BGV|BG|G|SV)\}/gi,(m,pre,w,r,off)=>{const p=P(r.toUpperCase(),c),lo=(w||'').toLowerCase();pre=pre||'';
     if(ARTS[lo]){const f=ARTS[lo]==='w'?(p.w?p.bd:p.bn):p[ARTS[lo]]||p.bn;return pre+f}
     if(/^(vom|zum|beim|im)$/.test(lo))return pre+(p.w?p.dat:p.bd);
@@ -100,16 +101,16 @@ function indirect(x,p){
   const pr=p.pron,w=p.w;
   const pos=w?'ihr':'sein';
   return x.split(/(?<=,)\s+/).map(cl=>{let add='';
-    let t=words(cl).map(tok=>{const m=/^(.*?)([,.;:!?]*)$/.exec(tok);let b=m[1],pu=m[2],lo=b.toLowerCase();
+    let t=words(cl).map((tok,ti)=>{const m=/^(.*?)([,.;:!?]*)$/.exec(tok);let b=m[1],pu=m[2],lo=b.toLowerCase();
       if(lo==='ich')b=pr;else if(lo==='mich')b=w?'sie':'ihn';else if(lo==='mir')b=w?'ihr':'ihm';
       else if(/^mein(e|en|em|er|es)?$/.test(lo))b=pos+lo.slice(4);
       else if(p.pl&&lo==='wir')b='sie';else if(p.pl&&/^unser/.test(lo))b='ihr'+lo.slice(5);
-      else if(KONJ[lo]){const k=KONJ[lo];if(Array.isArray(k)){b=k[0];add=k[1]}else b=k}
+      else if(KONJ[lo]&&(ti===0||!/^[A-ZÄÖÜ]/.test(b))){const k=KONJ[lo];if(Array.isArray(k)){b=k[0];add=k[1]}else b=k}
       return b+pu});
     if(add){const last=t[t.length-1].replace(/[,.;:!?]+$/,'');if(!/^ge|iert$|en$/.test(last)||t.length<3){const pu=(/[,.;:!?]+$/.exec(t[t.length-1])||[''])[0];t[t.length-1]=last+' '+add+pu}}
     return t.join(' ')}).join(' ');
 }
-const hasVerb=x=>words(x).some(t=>FIN.has(t.toLowerCase().replace(/[,.;:!?]/g,'')));
+const hasVerb=x=>words(x).some((t,i)=>(i===0||!/^[A-ZÄÖÜ]/.test(t))&&FIN.has(t.toLowerCase().replace(/[,.;:!?]/g,'')));
 const dassC=x=>/^dass\s/i.test(x)?'dass '+moveVerb(x.slice(5)):'dass '+moveVerb(x);
 const WQ=/^(wann|wo|warum|weshalb|wieso|wie|was|wer|wen|wem|welche[rsmn]?|wodurch|womit|wohin|woher)\b/i;
 const trimP=x=>x.trim().replace(/[.?!;]+$/,'');
