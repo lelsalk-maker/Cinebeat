@@ -13,7 +13,7 @@ const IC={
 };
 
 /* ---------- Zustand ---------- */
-const KEY='vmitschrift-v1';
+const KEY='vmitschrift-v1',APP_URL='https://lelsalk-maker.github.io/Cinebeat/mitschrift/';
 let db={cases:[],cur:null,set:{}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.cases)&&s.cases.length)db=s}catch(e){}
 db.set=Object.assign({fs:'m',autoWho:true,times:false,notes:true,summary:true},db.set||{});
@@ -436,6 +436,7 @@ function renderAkte(){
   h+=`<div class="card"><h2>Wir vertreten</h2><p class="small" style="margin:2px 0 10px">Damit wird „Mandant“ in Notizen richtig zugeordnet und der Mandantenbericht passt.</p><div class="seg">${[['KL',sa],['BK',sb],...(V?[['BG','Beigeladene']]:[]),['','niemanden']].map(([k,l])=>`<button data-wir="${k}" aria-pressed="${(c.wir||'')===k}">${esc(l.split(' /')[0])}</button>`).join('')}</div></div>`;
   h+=`<div class="card"><h2>Eigene Kürzel</h2><p class="small" style="margin:2px 0 8px">Eine Zeile je Kürzel: <b>Kürzel = Text</b>. Platzhalter {KL} {BK} {KV} {BV} {G} setzen die Person grammatisch passend ein.</p><textarea class="code" data-k="kuerzel" style="min-height:110px" placeholder="Urlb = Urlaub">${esc(c.kuerzel||'')}</textarea><details style="margin-top:8px"><summary class="small">Eingebaute Kürzel (${builtin(c).length})</summary><p class="small">${esc(builtin(c).map(([a,b])=>a+' = '+b).join(' · '))}</p></details></div>`;
   h+=`<div class="card"><h2>Einstellungen</h2><h3>Schriftgröße</h3><div class="seg">${[['s','Klein'],['m','Normal'],['l','Groß']].map(([k,l])=>`<button data-fs="${k}" aria-pressed="${db.set.fs===k}">${l}</button>`).join('')}</div><label class="chk" style="margin-top:10px"><input type="checkbox" data-set="autoWho"${db.set.autoWho?' checked':''}> Sprecher automatisch vorschlagen (nach Frage → Antwortender, danach zurück)</label></div>`;
+  h+=`<div class="card"><h2>App weitergeben</h2><p class="small" style="margin:2px 0 10px">Sendet nur den Link. Kolleginnen und Kollegen bekommen eine leere App – deine Verhandlungen und Notizen bleiben auf diesem Gerät.</p><div class="btns"><button class="btn pri" id="shareApp">Link senden</button></div></div>`;
   h+=`<div class="card"><h2>Daten & Sicherung</h2><p class="small" style="margin:2px 0 10px">Alles liegt nur auf diesem Gerät. Eine Sicherung kannst du in „Dateien“ ablegen und auf einem anderen Gerät laden.</p><div class="btns"><button class="btn" id="bkExp">Sicherung teilen</button><button class="btn" id="bkImp">Sicherung laden</button><button class="btn danger" id="delCase">Diese Verhandlung löschen</button></div></div>`;
   $('#akte').innerHTML=h;
 }
@@ -518,6 +519,7 @@ akte.addEventListener('change',e=>{const k=e.target.dataset.k||'';if(k.startsWit
 akte.addEventListener('click',e=>{const id=e.target.closest('button')&&e.target.closest('button').id;
   if(id==='bkExp')shareOrSave(`Mitschrift-Sicherung-${today()}.json`,'application/json',JSON.stringify({app:'vmitschrift',v:1,cases:db.cases.filter(c=>!c.beispiel)},null,1));
   if(id==='bkImp')$('#importFile').click();
+  if(id==='shareApp'){const url=APP_URL,text='Mitschrift für Verhandlungen – läuft offline auf dem Gerät. Öffnen und in Safari über „Teilen → Zum Home-Bildschirm“ installieren.';if(navigator.share)navigator.share({title:'Mitschrift',text,url}).catch(()=>{});else copy(text+'\n'+url)}
   if(id==='delCase'){const b=e.target.closest('button');if(Date.now()-st.delArm>4000){st.delArm=Date.now();b.textContent='Wirklich löschen? Nochmal tippen';return}
     const c=C(),i=db.cases.indexOf(c);db.cases.splice(i,1);if(!db.cases.length)db.cases=samples();db.cur=db.cases[0].id;st.delArm=0;save();go('cap');toast('Verhandlung gelöscht',()=>{db.cases.splice(i,0,c);db.cur=c.id;save();go('cap')})}
 });
