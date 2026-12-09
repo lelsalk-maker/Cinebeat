@@ -56,7 +56,20 @@ db.cases.forEach(c=>{if(!c.gebiet)c.gebiet='arbeit';c.entries=c.entries||[];c.ze
 if(!db.cases.length||db.cases.every(c=>c.beispiel)){const s=samples();db.cases=s;db.cur=s[0].id}
 const C=()=>db.cases.find(c=>c.id===db.cur)||db.cases[0];
 let saveWarned=false;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){if(!saveWarned){saveWarned=true;toast('Speicher nicht verfügbar – bitte regelmäßig kopieren')}}}
+function save(){let j;try{j=JSON.stringify(db);localStorage.setItem(KEY,j)}catch(e){if(!saveWarned){saveWarned=true;toast('Speicher knapp – bitte unter „Vorbereiten“ eine Sicherung teilen')}}mirror(j)}
+/* Zweite Kopie in IndexedDB: hilft, wenn localStorage geleert oder beschädigt wird */
+const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('vmitschrift',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+let mirT=0;
+function mirror(j){clearTimeout(mirT);mirT=setTimeout(()=>{try{j=j||JSON.stringify(db);if(!db.cases.some(c=>!c.beispiel))return;idb().then(d=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(j,'db');t.oncomplete=()=>d.close()}).catch(()=>{})}catch(e){}},400)}
+function idbGet(){return idb().then(d=>new Promise(res=>{const r=d.transaction('kv').objectStore('kv').get('db');r.onsuccess=()=>{d.close();res(r.result)};r.onerror=()=>{d.close();res(null)}})).catch(()=>null)}
+function backupNow(){const real=db.cases.filter(c=>!c.beispiel);if(!real.length){toast('Noch keine eigene Verhandlung zum Sichern');return}
+  db.set.lastBackup=Date.now();save();shareOrSave(`Mitschrift-Sicherung-${today()}.json`,'application/json',JSON.stringify({app:'vmitschrift',v:1,at:new Date().toISOString(),cases:real},null,1));if(st.tab==='akte')setTimeout(renderAkte,800)}
+const inFrame=(()=>{try{return window.top!==window}catch(e){return true}})();
+const standalone=()=>!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+function storeHint(){
+  if(inFrame)return`<p class="hint"><b>Vorschau-Fenster:</b> Hier ist dauerhaftes Speichern nicht garantiert. Für die echte Arbeit die App über <b>${esc(APP_URL.replace('https://',''))}</b> in Safari öffnen und zum Home-Bildschirm hinzufügen.</p>`;
+  if(/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document&&!standalone())return`<p class="hint"><b>Tipp:</b> In Safari löscht iOS Website-Daten nach längerer Nichtnutzung. Über <b>Teilen → Zum Home-Bildschirm</b> bleiben sie dauerhaft. Achtung: Safari-Tab und Home-Bildschirm-App haben getrennte Speicher – immer dieselbe benutzen.</p>`;
+  return''}
 const st={tab:'cap',role:'G',act:'erkl',imp:false,ask:false,auto:false,goal:'prot',delArm:0};
 
 /* ---------- Prüfliste ---------- */
@@ -210,13 +223,14 @@ function addEv(k,d){
   if(k==='entl'||k==='ende')delete c.vern;
   save();renderCap();scrollEnd();
   if(k==='unterbr'&&pauseItems(c).n)setTimeout(sheetPause,350);
+  if(k==='ende')setTimeout(()=>toast('Sitzung beendet – alles gespeichert',backupNow,'Sicherung teilen',9000),300);
   toast(EV[k].l+' eingetragen',()=>{const i=c.entries.indexOf(e);if(i>=0)c.entries.splice(i,1);save();renderCap()});
 }
 function renderCap(){renderBar();renderTimeline();renderComposer()}
 
 /* ---------- Blätter ---------- */
-function openSheet(html,mount){const w=$('#sheetWrap'),s=$('#sheet');s.innerHTML='<div class="grab"></div><div class="sh-body">'+html+'</div>';w.hidden=false;s.scrollTop=0;if(mount)mount(s.querySelector('.sh-body'))}
-function closeSheet(){$('#sheetWrap').hidden=true;$('#sheet').innerHTML=''}
+function openSheet(html,mount){const w=$('#sheetWrap'),s=$('#sheet');if(!/class="sheet-head"/.test(html))html=sh('')+html;s.innerHTML='<div class="grab-zone" data-close="1" aria-hidden="true"><div class="grab"></div></div><div class="sh-body">'+html+'</div>';w.hidden=false;s.style.transform='';s.scrollTop=0;vvFix();try{if(mount)mount(s.querySelector('.sh-body'))}catch(e){console.error(e)}}
+function closeSheet(){const w=$('#sheetWrap'),s=$('#sheet'),a=document.activeElement;if(a&&s.contains(a))a.blur();w.hidden=true;s.style.transform='';s.innerHTML=''}
 const sh=(t,sub,back)=>`<div class="sheet-head">${back?`<button class="x" data-back="${back}" aria-label="Zurück">${IC.back}</button>`:''}<h2>${esc(t)}</h2><button class="x" data-close="1" aria-label="Schließen">${IC.x}</button></div>${sub?`<p class="sub">${esc(sub)}</p>`:''}`;
 function evFields(def,c,d){
   return def.f.map(([k,l,ty,dv,o])=>{const v=d[k]??dv??'';let inp;
@@ -538,7 +552,7 @@ function renderAkte(){
   h+=`<div class="card"><h2>Eigene Kürzel</h2><p class="small" style="margin:2px 0 8px">Eine Zeile je Kürzel: <b>Kürzel = Text</b>. Platzhalter {KL} {BK} {KV} {BV} {G} setzen die Person grammatisch passend ein.</p><textarea class="code" data-k="kuerzel" style="min-height:110px" placeholder="Urlb = Urlaub">${esc(c.kuerzel||'')}</textarea><details style="margin-top:8px"><summary class="small">Eingebaute Kürzel (${builtin(c).length})</summary><p class="small">${esc(builtin(c).map(([a,b])=>a+' = '+b).join(' · '))}</p></details></div>`;
   h+=`<div class="card"><h2>Einstellungen</h2><h3>Schriftgröße</h3><div class="seg">${[['s','Klein'],['m','Normal'],['l','Groß']].map(([k,l])=>`<button data-fs="${k}" aria-pressed="${db.set.fs===k}">${l}</button>`).join('')}</div><label class="chk" style="margin-top:10px"><input type="checkbox" data-set="autoWho"${db.set.autoWho?' checked':''}> Sprecher automatisch vorschlagen (nach Frage → Antwortender, danach zurück)</label></div>`;
   h+=`<div class="card"><h2>App weitergeben</h2><p class="small" style="margin:2px 0 10px">Sendet nur den Link. Kolleginnen und Kollegen bekommen eine leere App – deine Verhandlungen und Notizen bleiben auf diesem Gerät.</p><div class="btns"><button class="btn pri" id="shareApp">Link senden</button></div></div>`;
-  h+=`<div class="card"><h2>Daten & Sicherung</h2><p class="small" style="margin:2px 0 10px">Alles liegt nur auf diesem Gerät. Eine Sicherung kannst du in „Dateien“ ablegen und auf einem anderen Gerät laden.</p><div class="btns"><button class="btn" id="bkExp">Sicherung teilen</button><button class="btn" id="bkImp">Sicherung laden</button><button class="btn danger" id="delCase">Diese Verhandlung löschen</button></div></div>`;
+  h+=`<div class="card"><h2>Daten & Sicherung</h2><p class="small" style="margin:2px 0 10px">Alles liegt nur auf diesem Gerät und wird bei jedem Eintrag sofort gespeichert. Eine Sicherung kannst du in „Dateien“ ablegen und auf einem anderen Gerät laden.</p>${storeHint()}<p class="small" style="margin:0 0 10px">Letzte Sicherung: <b>${db.set.lastBackup?esc(new Date(db.set.lastBackup).toLocaleDateString('de-DE'))+' '+esc(new Date(db.set.lastBackup).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})):'noch keine'}</b></p><div class="btns"><button class="btn" id="bkExp">Sicherung teilen</button><button class="btn" id="bkImp">Sicherung laden</button><button class="btn danger" id="delCase">Diese Verhandlung löschen</button></div></div>`;
   $('#akte').innerHTML=h;
 }
 function setF(c,k,v){if(k.startsWith('g.')){c.g=c.g||{};if(v)c.g[k.slice(2)]=v;else delete c.g[k.slice(2)]}else c[k]=v}
@@ -606,7 +620,7 @@ document.addEventListener('click',ev=>{
   if(d.zdel!=null){c.zeugen.splice(+d.zdel,1);save();renderAkte();return}
 });
 document.addEventListener('keydown',ev=>{
-  if(ev.key==='Escape'&&!$('#sheetWrap').hidden){closeSheet();return}
+  if(ev.key==='Escape'){if(!$('#sheetWrap').hidden){closeSheet();return}if(!$('#acts').hidden){$('#acts').hidden=true;$('#kindBtn').setAttribute('aria-expanded','false');return}}
   if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.edit){sheetEdit(ev.target.dataset.edit)}
 });
 $('#caseBtn').onclick=sheetCases;
@@ -643,7 +657,7 @@ const akteSafe=()=>{setTimeout(()=>{const a=document.activeElement;if(a&&akte.co
 akte.addEventListener('change',e=>{const k=e.target.dataset.k||'';if(k.startsWith('g.')||k==='gform'||e.target.dataset.zk==='g'||e.target.dataset.tf==='g')renderAkte();else if(k.endsWith('Name')||e.target.dataset.tk!=null)akteSafe()});
 akte.addEventListener('focusout',e=>{if(aktePending&&!(e.relatedTarget&&akte.contains(e.relatedTarget)))akteSafe()});
 akte.addEventListener('click',e=>{const id=e.target.closest('button')&&e.target.closest('button').id;
-  if(id==='bkExp')shareOrSave(`Mitschrift-Sicherung-${today()}.json`,'application/json',JSON.stringify({app:'vmitschrift',v:1,cases:db.cases.filter(c=>!c.beispiel)},null,1));
+  if(id==='bkExp')backupNow();
   if(id==='bkImp')$('#importFile').click();
   if(id==='qAdd'){const i=$('#qNew');if(i.value.trim()){addQ(C(),i.value);save();renderAkte();$('#qNew').focus()}}
   if(id==='shareApp'){const url=APP_URL,text='Mitschrift für Verhandlungen – läuft offline auf dem Gerät. Öffnen und in Safari über „Teilen → Zum Home-Bildschirm“ installieren.';if(navigator.share)navigator.share({title:'Mitschrift',text,url}).catch(()=>{});else copy(text+'\n'+url)}
@@ -654,7 +668,24 @@ $('#importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{c
 
 /* ---------- iPhone: Tastatur, Pulthöhe, Netz ---------- */
 const root=document.documentElement,vv=window.visualViewport;
-function vvFix(){const kb=vv&&MOB()?Math.max(0,innerHeight-vv.height-vv.offsetTop):0;root.style.setProperty('--kb',(kb>60?kb:0)+'px')}
+function vvFix(){const kb=vv&&MOB()?Math.max(0,innerHeight-vv.height-vv.offsetTop):0;root.style.setProperty('--kb',(kb>60?kb:0)+'px');
+  if(vv&&MOB()){root.style.setProperty('--vvt',Math.max(0,vv.offsetTop)+'px');root.style.setProperty('--vvh',vv.height+'px')}else{root.style.removeProperty('--vvt');root.style.removeProperty('--vvh')}}
+vvFix();addEventListener('resize',vvFix);addEventListener('orientationchange',()=>setTimeout(vvFix,300));
+/* Blätter: Tipp auf den Hintergrund, Wischen nach unten, Fehler blockieren nie */
+$('#sheetWrap .scrim').addEventListener('click',e=>{e.preventDefault();closeSheet()});
+$('#sheetWrap .scrim').addEventListener('touchend',e=>{e.preventDefault();closeSheet()},{passive:false});
+(()=>{const s=$('#sheet');let y0=null,dy=0;
+  s.addEventListener('touchstart',e=>{const t=e.target;if(t.closest('input,textarea,select'))return;if(t.closest('.grab-zone,.sheet-head')||s.scrollTop<=0){y0=e.touches[0].clientY;dy=0}},{passive:true});
+  s.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy>0&&s.scrollTop<=0){s.style.transform=`translateY(${dy}px)`}else if(dy<0){y0=null;s.style.transform=''}},{passive:true});
+  s.addEventListener('touchend',()=>{if(y0==null)return;y0=null;if(dy>90)closeSheet();else s.style.transform='';dy=0},{passive:true});
+  s.addEventListener('touchcancel',()=>{y0=null;s.style.transform=''},{passive:true})})();
+addEventListener('error',e=>{console.error(e.message);if(!$('#sheetWrap').hidden&&!$('#sheet .sheet-head'))closeSheet()});
+/* Entwurf im Eingabefeld bleibt erhalten (auch bei Update/Neustart) */
+const DKEY=KEY+'-draft';
+function saveDraft(){try{const v=inp.value;if(v.trim())localStorage.setItem(DKEY,JSON.stringify({cur:db.cur,v}));else localStorage.removeItem(DKEY)}catch(e){}}
+inp.addEventListener('input',saveDraft);inp.addEventListener('keydown',()=>setTimeout(saveDraft,0));$('#send').addEventListener('click',()=>setTimeout(saveDraft,0));
+try{const d=JSON.parse(localStorage.getItem(DKEY)||'null');if(d&&d.v&&d.cur===db.cur&&!inp.value){inp.value=d.v;setTimeout(()=>{autoGrow();preview()},0)}}catch(e){}
+addEventListener('pagehide',()=>{save();saveDraft()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){save();saveDraft()}});
 if(vv){vv.addEventListener('resize',vvFix);vv.addEventListener('scroll',vvFix)}
 inp.addEventListener('focus',()=>document.body.classList.add('kb'));
 inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)document.body.classList.remove('kb')},120));
@@ -665,3 +696,4 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 setInterval(renderBar,30000);
 addEventListener('app-update',()=>toast('Neue Version bereit',()=>location.reload(),'Jetzt laden',15000));
 go('cap');
+if(!db.cases.some(c=>!c.beispiel))idbGet().then(j=>{try{const s=j&&JSON.parse(j);if(s&&Array.isArray(s.cases)&&s.cases.some(c=>!c.beispiel)&&!db.cases.some(c=>!c.beispiel)){s.set=Object.assign({},db.set,s.set||{});db=s;TEAM=db.set.team;save();renderAll();toast('Gespeicherte Verhandlungen wiederhergestellt')}}catch(e){}});
